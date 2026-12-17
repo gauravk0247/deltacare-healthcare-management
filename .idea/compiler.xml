@@ -8,6 +8,17 @@
         <outputRelativeToContentRoot value="true" />
         <module name="discovery-service" />
       </profile>
+      <profile name="Annotation profile for core-service" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <processorPath useClasspath="false">
+          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.46/lombok-1.18.46.jar" />
+        </processorPath>
+        <module name="core-service" />
+        <module name="auth-service" />
+        <module name="admin-service" />
+      </profile>
       <profile name="Annotation profile for provider-service" enabled="true">
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
@@ -15,12 +26,9 @@
         <processorPath useClasspath="false">
           <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.46/lombok-1.18.46.jar" />
         </processorPath>
-        <module name="patient-service" />
-        <module name="auth-service" />
         <module name="provider-service" />
+        <module name="patient-service" />
         <module name="gateway-service" />
-        <module name="core-service" />
-        <module name="admin-service" />
       </profile>
     </annotationProcessing>
   </component>
