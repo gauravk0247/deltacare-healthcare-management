@@ -37,9 +37,9 @@ management:
 app:
   liquibase:
     # Strategy for tenant-specific migrations:
-    #   discriminator -> shared schema (public) with tenant_id column (matches auth-service @TenantId)
-    #   schema        -> dedicated schema per tenant (tenant_<normalized_code>)
-    tenant-strategy: ${LIQUIBASE_TENANT_STRATEGY:discriminator}
+    #   schema        -> dedicated schema per onboarded hospital/provider tenant (tenant_<normalized_code>)
+    #   discriminator -> shared schema (public) with tenant_id column
+    tenant-strategy: ${LIQUIBASE_TENANT_STRATEGY:schema}
     master-changelog: ${LIQUIBASE_MASTER_CHANGELOG:classpath:db/changelog/db.changelog-master.yaml}
     tenant-changelog: ${LIQUIBASE_TENANT_CHANGELOG:classpath:db/changelog/db.changelog-tenant.yaml}
     default-schema: ${LIQUIBASE_DEFAULT_SCHEMA:public}

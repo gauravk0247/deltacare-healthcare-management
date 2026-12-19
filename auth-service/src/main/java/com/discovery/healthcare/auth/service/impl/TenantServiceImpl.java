@@ -1,6 +1,9 @@
 package com.discovery.healthcare.auth.service.impl;
 
+import com.discovery.healthcare.auth.client.AdminMigrationClient;
+import com.discovery.healthcare.auth.client.TenantSchemaProvisionResult;
 import com.discovery.healthcare.auth.config.KeycloakProperties;
+import com.discovery.healthcare.auth.config.ServiceClientProperties;
 import com.discovery.healthcare.auth.dto.request.CreateTenantRequest;
 import com.discovery.healthcare.auth.dto.response.TenantResponse;
 import com.discovery.healthcare.auth.entity.Tenant;
@@ -15,13 +18,15 @@ import com.discovery.healthcare.auth.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.UUID;
 
 /**
  * Service implementation for onboarding and managing US healthcare provider tenants
- * across PostgreSQL and Keycloak Organizations.
+ * across PostgreSQL ({@code public.tenants} + per-tenant schema via {@code admin-service})
+ * and Keycloak Organizations.
  */
 @Service
 @RequiredArgsConstructor
@@ -30,10 +35,12 @@ public class TenantServiceImpl implements TenantService {
 	private final TenantRepository tenantRepository;
 	private final KeycloakIdentityService keycloakIdentityService;
 	private final KeycloakProperties keycloakProperties;
+	private final ServiceClientProperties serviceClientProperties;
+	private final AdminMigrationClient adminMigrationClient;
+	private final TransactionTemplate transactionTemplate;
 	private final TenantMapper tenantMapper;
 
 	@Override
-	@Transactional
 	public TenantResponse createTenant(CreateTenantRequest request) {
 		String tenantCode = TenantContext.normalize(request.tenantCode());
 		if (TenantContext.PLATFORM_TENANT_ID.equals(tenantCode)) {
@@ -41,34 +48,45 @@ public class TenantServiceImpl implements TenantService {
 		}
 		String domain = request.domain().trim().toLowerCase();
 
-		if (tenantRepository.existsByTenantCodeIgnoreCase(tenantCode)) {
-			throw new DuplicateResourceException("Tenant code already exists: " + tenantCode);
-		}
-		if (tenantRepository.existsByDomainIgnoreCase(domain)) {
-			throw new DuplicateResourceException("Tenant domain already exists: " + domain);
+		// Commit the tenant record in public.tenants BEFORE calling admin-service over HTTP,
+		// so admin-service sees the committed tenant UUID under READ COMMITTED isolation.
+		Tenant saved = transactionTemplate.execute(status -> {
+			if (tenantRepository.existsByTenantCodeIgnoreCase(tenantCode)) {
+				throw new DuplicateResourceException("Tenant code already exists: " + tenantCode);
+			}
+			if (tenantRepository.existsByDomainIgnoreCase(domain)) {
+				throw new DuplicateResourceException("Tenant domain already exists: " + domain);
+			}
+
+			String keycloakOrgId = null;
+			if (keycloakProperties.enabled()) {
+				keycloakOrgId = keycloakIdentityService.createOrganization(
+					tenantCode,
+					request.organizationName().trim(),
+					domain
+				);
+			}
+
+			Tenant tenant = Tenant.builder()
+				.tenantCode(tenantCode)
+				.organizationName(request.organizationName().trim())
+				.domain(domain)
+				.npiNumber(request.npiNumber())
+				.stateCode(request.stateCode())
+				.contactEmail(request.contactEmail().trim().toLowerCase())
+				.keycloakOrgId(keycloakOrgId)
+				.active(true)
+				.build();
+
+			return tenantRepository.saveAndFlush(tenant);
+		});
+
+		TenantSchemaProvisionResult schemaResult = null;
+		if (saved != null && serviceClientProperties.autoProvisionTenantSchema()) {
+			schemaResult = adminMigrationClient.provisionTenantSchema(saved.getId(), saved.getTenantCode());
 		}
 
-		String keycloakOrgId = null;
-		if (keycloakProperties.enabled()) {
-			keycloakOrgId = keycloakIdentityService.createOrganization(
-				tenantCode,
-				request.organizationName().trim(),
-				domain
-			);
-		}
-
-		Tenant tenant = Tenant.builder()
-			.tenantCode(tenantCode)
-			.organizationName(request.organizationName().trim())
-			.domain(domain)
-			.npiNumber(request.npiNumber())
-			.stateCode(request.stateCode())
-			.contactEmail(request.contactEmail().trim().toLowerCase())
-			.keycloakOrgId(keycloakOrgId)
-			.active(true)
-			.build();
-
-		return tenantMapper.toResponse(tenantRepository.save(tenant));
+		return tenantMapper.toResponse(saved, schemaResult);
 	}
 
 	@Override

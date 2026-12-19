@@ -1,11 +1,14 @@
 package com.discovery.healthcare.auth.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.time.Instant;
 import java.util.UUID;
 
 /**
  * Public view of a US healthcare provider tenant organization.
  */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record TenantResponse(
 	UUID id,
 	String tenantCode,
@@ -17,6 +20,8 @@ public record TenantResponse(
 	String keycloakOrgId,
 	boolean active,
 	Instant createdAt,
-	Instant updatedAt
+	Instant updatedAt,
+	String schemaName,
+	String schemaMigrationStatus
 ) {
 }
