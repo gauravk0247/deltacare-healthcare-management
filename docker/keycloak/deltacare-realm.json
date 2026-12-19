@@ -1,0 +1,85 @@
+{
+  "realm": "deltacare",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "organizationsEnabled": true,
+  "accessTokenLifespan": 3600,
+  "roles": {
+    "realm": [
+      {
+        "name": "SUPER_ADMIN",
+        "description": "Singleton platform super administrator"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Tenant healthcare organization administrator"
+      },
+      {
+        "name": "PROVIDER",
+        "description": "US healthcare provider (MD, DO, NP, PA)"
+      },
+      {
+        "name": "PATIENT",
+        "description": "Healthcare patient portal user"
+      },
+      {
+        "name": "STAFF",
+        "description": "Clinical or administrative staff"
+      },
+      {
+        "name": "NURSE",
+        "description": "Registered nurse / clinical care team"
+      },
+      {
+        "name": "RECEPTIONIST",
+        "description": "Front-desk scheduling and check-in"
+      },
+      {
+        "name": "BILLING_SPECIALIST",
+        "description": "US healthcare claims and billing specialist"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "deltacare-auth-client",
+      "name": "DeltaCare Auth Service Client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "deltacare-auth-secret",
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "protocolMappers": [
+        {
+          "name": "tenant-id-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "user.attribute": "tenant_id",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    }
+  ]
+}

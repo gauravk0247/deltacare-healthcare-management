@@ -1,0 +1,19 @@
+databaseChangeLog:
+  # Auth service tenant-scoped tables
+  - include:
+      file: auth/002-create-auth-users-table.yaml
+      relativeToChangelogFile: true
+
+  # Domain & integration services
+  - include:
+      file: core/db.changelog-core.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: patient/db.changelog-patient.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: provider/db.changelog-provider.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: partner-integration/db.changelog-partner-integration.yaml
+      relativeToChangelogFile: true

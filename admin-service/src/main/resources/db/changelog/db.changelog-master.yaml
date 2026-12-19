@@ -1,0 +1,13 @@
+databaseChangeLog:
+  # Platform-level tables (shared across all tenants in default schema)
+  - include:
+      file: auth/001-create-tenants-table.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: admin/db.changelog-admin.yaml
+      relativeToChangelogFile: true
+
+  # Tenant-scoped tables across all DeltaCare applications
+  - include:
+      file: db.changelog-tenant.yaml
+      relativeToChangelogFile: true

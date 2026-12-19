@@ -1,3 +1,53 @@
+server:
+  port: ${SERVER_PORT:8081}
+
 spring:
   application:
     name: auth-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/healthcare_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: ${DDL_AUTO:validate}
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8090/realms/deltacare/protocol/openid-connect/certs}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+app:
+  keycloak:
+    enabled: ${KEYCLOAK_ENABLED:true}
+    server-url: ${KEYCLOAK_SERVER_URL:http://localhost:8090}
+    realm: ${KEYCLOAK_REALM:deltacare}
+    client-id: ${KEYCLOAK_CLIENT_ID:deltacare-auth-client}
+    client-secret: ${KEYCLOAK_CLIENT_SECRET:deltacare-auth-secret}
+    admin-realm: ${KEYCLOAK_ADMIN_REALM:master}
+    admin-client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:admin-cli}
+    admin-username: ${KEYCLOAK_ADMIN_USERNAME:admin}
+    admin-password: ${KEYCLOAK_ADMIN_PASSWORD:admin}
+  super-admin:
+    username: ${SUPER_ADMIN_USERNAME:superadmin}
+    email: ${SUPER_ADMIN_EMAIL:superadmin@deltacare.com}
+    password: ${SUPER_ADMIN_PASSWORD:SuperAdmin@123}
+    full-name: ${SUPER_ADMIN_FULL_NAME:System Super Admin}

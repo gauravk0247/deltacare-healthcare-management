@@ -2,33 +2,27 @@
 <project version="4">
   <component name="CompilerConfiguration">
     <annotationProcessing>
+      <profile default="true" name="Default" enabled="true" />
       <profile name="Maven default annotation processors profile" enabled="true">
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
         <module name="discovery-service" />
       </profile>
-      <profile name="Annotation profile for core-service" enabled="true">
+      <profile name="Annotation profile for partner-integration-service" enabled="true">
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
         <processorPath useClasspath="false">
           <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.46/lombok-1.18.46.jar" />
         </processorPath>
-        <module name="core-service" />
+        <module name="partner-integration-service" />
         <module name="auth-service" />
-        <module name="admin-service" />
-      </profile>
-      <profile name="Annotation profile for provider-service" enabled="true">
-        <sourceOutputDir name="target/generated-sources/annotations" />
-        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
-        <outputRelativeToContentRoot value="true" />
-        <processorPath useClasspath="false">
-          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.46/lombok-1.18.46.jar" />
-        </processorPath>
-        <module name="provider-service" />
-        <module name="patient-service" />
         <module name="gateway-service" />
+        <module name="patient-service" />
+        <module name="provider-service" />
+        <module name="core-service" />
+        <module name="admin-service" />
       </profile>
     </annotationProcessing>
   </component>
@@ -39,6 +33,7 @@
       <module name="core-service" options="-parameters" />
       <module name="discovery-service" options="-parameters" />
       <module name="gateway-service" options="-parameters" />
+      <module name="partner-integration-service" options="-parameters" />
       <module name="patient-service" options="-parameters" />
       <module name="provider-service" options="-parameters" />
     </option>

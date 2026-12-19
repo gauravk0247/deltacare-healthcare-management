@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: admin-service
+  datasource:
+    url: jdbc:h2:mem:admin_test_db;MODE=PostgreSQL;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    default-schema: PUBLIC
+
+eureka:
+  client:
+    enabled: false
+
+app:
+  liquibase:
+    tenant-strategy: discriminator
+    master-changelog: classpath:db/changelog/db.changelog-master.yaml
+    tenant-changelog: classpath:db/changelog/db.changelog-tenant.yaml
+    default-schema: PUBLIC
+    tenant-schema-prefix: tenant_

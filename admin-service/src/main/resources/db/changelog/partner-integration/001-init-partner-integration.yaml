@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - changeSet:
+      id: partner-integration-001-baseline
+      author: deltacare
+      comment: Baseline changeset marker for partner-integration-service. Add 3rd-party integration tables in numbered files.
+      changes:
+        - empty: {}

@@ -1,0 +1,4 @@
+databaseChangeLog:
+  - include:
+      file: 001-init-patient.yaml
+      relativeToChangelogFile: true

@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - changeSet:
+      id: patient-001-baseline
+      author: deltacare
+      comment: Baseline changeset marker for patient-service. Add future patient-service changesets in numbered files.
+      changes:
+        - empty: {}
