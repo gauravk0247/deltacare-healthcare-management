@@ -159,11 +159,20 @@ public class KeycloakIdentityServiceImpl implements KeycloakIdentityService {
 				.or(() -> findUserIdByUsername(username))
 				.orElseThrow(() -> new ExternalAuthProviderException("Created user in Keycloak but could not resolve user ID"));
 
-			ensureRealmRoleAssigned(userId, role);
-			if (keycloakOrgId != null && !keycloakOrgId.isBlank()) {
-				addUserToOrganization(keycloakOrgId, userId);
+			try {
+				ensureRealmRoleAssigned(userId, role);
+				if (keycloakOrgId != null && !keycloakOrgId.isBlank()) {
+					addUserToOrganization(keycloakOrgId, userId);
+				}
+				return userId;
+			} catch (RuntimeException ex) {
+				try {
+					deleteUser(userId);
+				} catch (RuntimeException cleanupEx) {
+					log.warn("Failed to clean up orphaned Keycloak user {}: {}", userId, cleanupEx.getMessage());
+				}
+				throw ex;
 			}
-			return userId;
 		} catch (RestClientException ex) {
 			throw new ExternalAuthProviderException("Failed to create user in Keycloak: " + ex.getMessage(), ex);
 		}
@@ -216,22 +225,105 @@ public class KeycloakIdentityServiceImpl implements KeycloakIdentityService {
 	}
 
 	@Override
-	public void updateUserEnabled(String keycloakUserId, boolean enabled) {
+	public void replaceRealmRole(String keycloakUserId, Role previousRole, Role newRole) {
+		if (keycloakUserId == null || keycloakUserId.isBlank() || newRole == null || previousRole == newRole) {
+			return;
+		}
+		String adminToken = obtainAdminAccessToken();
+		try {
+			if (previousRole != null) {
+				Map<String, Object> oldRoleRep = restClient.get()
+					.uri("/admin/realms/{realm}/roles/{role}", properties.realm(), previousRole.name())
+					.header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+					.retrieve()
+					.body(MAP_TYPE);
+
+				if (oldRoleRep != null && !oldRoleRep.isEmpty()) {
+					restClient.method(org.springframework.http.HttpMethod.DELETE)
+						.uri("/admin/realms/{realm}/users/{id}/role-mappings/realm", properties.realm(), keycloakUserId)
+						.header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.body(List.of(oldRoleRep))
+						.retrieve()
+						.toBodilessEntity();
+				}
+			}
+			ensureRealmRoleAssigned(keycloakUserId, newRole);
+		} catch (RestClientException ex) {
+			throw new ExternalAuthProviderException(
+				"Failed to replace Keycloak role from " + previousRole + " to " + newRole + ": " + ex.getMessage(),
+				ex
+			);
+		}
+	}
+
+	@Override
+	public void updateUserProfile(String keycloakUserId, String email, String fullName, Boolean enabled) {
+		if (keycloakUserId == null || keycloakUserId.isBlank()) {
+			return;
+		}
+		String adminToken = obtainAdminAccessToken();
+		try {
+			Map<String, Object> user = restClient.get()
+				.uri("/admin/realms/{realm}/users/{id}", properties.realm(), keycloakUserId)
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+				.retrieve()
+				.body(MAP_TYPE);
+
+			if (user == null) {
+				return;
+			}
+			if (email != null && !email.isBlank()) {
+				user.put("email", email.trim().toLowerCase());
+				user.put("emailVerified", true);
+			}
+			if (fullName != null && !fullName.isBlank()) {
+				String[] nameParts = splitFullName(fullName);
+				user.put("firstName", nameParts[0]);
+				user.put("lastName", nameParts[1]);
+			}
+			if (enabled != null) {
+				user.put("enabled", enabled);
+			}
+
+			restClient.put()
+				.uri("/admin/realms/{realm}/users/{id}", properties.realm(), keycloakUserId)
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(user)
+				.retrieve()
+				.toBodilessEntity();
+		} catch (RestClientException ex) {
+			throw new ExternalAuthProviderException("Failed to update user profile in Keycloak: " + ex.getMessage(), ex);
+		}
+	}
+
+	@Override
+	public void resetPassword(String keycloakUserId, String newPassword) {
 		if (keycloakUserId == null || keycloakUserId.isBlank()) {
 			return;
 		}
 		String adminToken = obtainAdminAccessToken();
 		try {
 			restClient.put()
-				.uri("/admin/realms/{realm}/users/{id}", properties.realm(), keycloakUserId)
+				.uri("/admin/realms/{realm}/users/{id}/reset-password", properties.realm(), keycloakUserId)
 				.header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
 				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("enabled", enabled))
+				.body(Map.of(
+					"type", "password",
+					"value", newPassword,
+					"temporary", false
+				))
 				.retrieve()
 				.toBodilessEntity();
 		} catch (RestClientException ex) {
-			throw new ExternalAuthProviderException("Failed to update user status in Keycloak: " + ex.getMessage(), ex);
+			throw new ExternalAuthProviderException("Failed to reset user password in Keycloak: " + ex.getMessage(), ex);
 		}
+	}
+
+	@Override
+	public void updateUserEnabled(String keycloakUserId, boolean enabled) {
+		updateUserProfile(keycloakUserId, null, null, enabled);
 	}
 
 	@Override

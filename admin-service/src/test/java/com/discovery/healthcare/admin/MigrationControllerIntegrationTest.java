@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -165,5 +166,39 @@ class MigrationControllerIntegrationTest {
 		var secondRun = schemaService.applyForTenant(activeTenantId, false);
 		assertThat(secondRun.status()).isEqualTo(MigrationStatus.UP_TO_DATE);
 		assertThat(secondRun.appliedChangesets()).isZero();
+	}
+
+	@Test
+	void historyEndpointsReturnFilteredAndPaginatedRecords() throws Exception {
+		mockMvc.perform(post("/api/v1/admin/migrations/apply-all"))
+			.andExpect(status().isOk());
+
+		mockMvc.perform(get("/api/v1/admin/migrations/history"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.success").value(true))
+			.andExpect(jsonPath("$.data.totalElements").value(2));
+
+		mockMvc.perform(get("/api/v1/admin/migrations/tenants/{tenantId}/history", activeTenantId))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.success").value(true))
+			.andExpect(jsonPath("$.data.totalElements").value(1))
+			.andExpect(jsonPath("$.data.content[0].tenantCode").value("acme-clinic"));
+
+		mockMvc.perform(get("/api/v1/admin/migrations/history")
+				.param("status", "UP_TO_DATE")
+				.param("page", "0")
+				.param("size", "1"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.content.length()").value(1))
+			.andExpect(jsonPath("$.data.totalElements").value(2));
+
+		UUID existingHistoryId = historyRepository.findAll().getFirst().getId();
+		mockMvc.perform(get("/api/v1/admin/migrations/history/{id}", existingHistoryId))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.id").value(existingHistoryId.toString()));
+
+		mockMvc.perform(get("/api/v1/admin/migrations/history/{id}", UUID.randomUUID()))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.success").value(false));
 	}
 }

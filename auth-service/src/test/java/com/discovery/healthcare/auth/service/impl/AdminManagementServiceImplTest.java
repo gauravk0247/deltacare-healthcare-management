@@ -1,18 +1,28 @@
 package com.discovery.healthcare.auth.service.impl;
 
+import com.discovery.healthcare.auth.config.KeycloakProperties;
+import com.discovery.healthcare.auth.dto.request.CreateAdminAccountRequest;
 import com.discovery.healthcare.auth.dto.request.CreateAdminRequest;
+import com.discovery.healthcare.auth.dto.request.PatchAdminRequest;
+import com.discovery.healthcare.auth.dto.request.ResetPasswordRequest;
+import com.discovery.healthcare.auth.dto.request.UpdateAdminRequest;
 import com.discovery.healthcare.auth.dto.request.UpdateAdminStatusRequest;
+import com.discovery.healthcare.auth.dto.request.UpdateUserRequest;
+import com.discovery.healthcare.auth.dto.response.PageResponse;
 import com.discovery.healthcare.auth.dto.response.UserResponse;
 import com.discovery.healthcare.auth.entity.Role;
 import com.discovery.healthcare.auth.entity.Tenant;
 import com.discovery.healthcare.auth.entity.UserAccount;
 import com.discovery.healthcare.auth.exception.DuplicateResourceException;
 import com.discovery.healthcare.auth.exception.ForbiddenOperationException;
+import com.discovery.healthcare.auth.exception.ResourceNotFoundException;
 import com.discovery.healthcare.auth.mapper.UserMapper;
+import com.discovery.healthcare.auth.repository.AdminQueryRepository;
 import com.discovery.healthcare.auth.repository.TenantRepository;
 import com.discovery.healthcare.auth.repository.UserAccountRepository;
 import com.discovery.healthcare.auth.service.KeycloakIdentityService;
 import com.discovery.healthcare.auth.tenant.TenantContext;
+import com.discovery.healthcare.auth.tenant.TenantTransactionExecutor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,14 +34,23 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -45,21 +64,36 @@ class AdminManagementServiceImplTest {
 	private TenantRepository tenantRepository;
 
 	@Mock
+	private AdminQueryRepository adminQueryRepository;
+
+	@Mock
 	private KeycloakIdentityService keycloakIdentityService;
 
 	@Mock
 	private PasswordEncoder passwordEncoder;
 
+	private KeycloakProperties keycloakEnabledProps;
+	private TenantTransactionExecutor tenantTx;
 	private AdminManagementServiceImpl service;
 	private Authentication superAdminAuth;
 
 	@BeforeEach
 	void setUp() {
 		TenantContext.clear();
+		PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
+		lenient().when(txManager.getTransaction(any())).thenReturn(mock(TransactionStatus.class));
+		tenantTx = new TenantTransactionExecutor(txManager);
+		keycloakEnabledProps = new KeycloakProperties(
+			true, "http://localhost:8090", "deltacare", "client", "secret",
+			"master", "admin-cli", "admin", "admin"
+		);
 		service = new AdminManagementServiceImpl(
 			userAccountRepository,
 			tenantRepository,
+			adminQueryRepository,
+			tenantTx,
 			keycloakIdentityService,
+			keycloakEnabledProps,
 			passwordEncoder,
 			new UserMapper()
 		);
@@ -125,6 +159,49 @@ class AdminManagementServiceImplTest {
 		verify(userAccountRepository).save(captor.capture());
 		assertEquals(Role.PROVIDER, captor.getValue().getRole());
 		assertEquals("mayo-clinic", captor.getValue().getTenantId());
+	}
+
+	@Test
+	void createAdmin_skipsKeycloakWhenDisabled() {
+		KeycloakProperties disabledProps = new KeycloakProperties(
+			false, "http://localhost:8090", "deltacare", "client", "secret",
+			"master", "admin-cli", "admin", "admin"
+		);
+		AdminManagementServiceImpl localService = new AdminManagementServiceImpl(
+			userAccountRepository,
+			tenantRepository,
+			adminQueryRepository,
+			tenantTx,
+			keycloakIdentityService,
+			disabledProps,
+			passwordEncoder,
+			new UserMapper()
+		);
+
+		UserAccount actor = UserAccount.builder()
+			.id(UUID.randomUUID())
+			.tenantId(TenantContext.PLATFORM_TENANT_ID)
+			.username("superadmin")
+			.role(Role.SUPER_ADMIN)
+			.build();
+		when(userAccountRepository.findByUsernameIgnoreCase("superadmin")).thenReturn(Optional.of(actor));
+		when(userAccountRepository.existsByUsernameIgnoreCase("ops_admin")).thenReturn(false);
+		when(userAccountRepository.existsByEmailIgnoreCase("ops@deltacare.com")).thenReturn(false);
+		when(passwordEncoder.encode("StrongPass@123")).thenReturn("hashed");
+		when(userAccountRepository.save(any(UserAccount.class))).thenAnswer(inv -> {
+			UserAccount saved = inv.getArgument(0);
+			saved.setId(UUID.randomUUID());
+			return saved;
+		});
+
+		UserResponse created = localService.createAdmin(
+			new CreateAdminAccountRequest("ops_admin", "ops@deltacare.com", "StrongPass@123", "Ops Admin"),
+			superAdminAuth
+		);
+
+		assertEquals(Role.ADMIN, created.role());
+		assertNull(created.keycloakUserId());
+		verify(keycloakIdentityService, never()).createUser(any(), any(), any(), any(), any(), any(), any());
 	}
 
 	@Test
@@ -210,6 +287,163 @@ class AdminManagementServiceImplTest {
 	}
 
 	@Test
+	void listAdmins_allowsAdminToSeeOtherAdminsInOwnTenantOnly() {
+		TenantContext.setTenantId("mayo-clinic");
+		Authentication orgAdmin = new UsernamePasswordAuthenticationToken(
+			"mayo_admin1",
+			"N/A",
+			List.of(new SimpleGrantedAuthority(Role.ADMIN.authority()))
+		);
+		UserAccount otherAdmin = UserAccount.builder()
+			.id(UUID.randomUUID())
+			.tenantId("mayo-clinic")
+			.username("mayo_admin2")
+			.email("admin2@mayo.org")
+			.fullName("Mayo Admin Two")
+			.role(Role.ADMIN)
+			.enabled(true)
+			.build();
+
+		when(adminQueryRepository.searchUsers(
+			eq("mayo-clinic"), eq(Set.of(Role.ADMIN)), eq(null), eq(null), eq(0), eq(20), eq("createdAt"), eq("desc")
+		)).thenReturn(PageResponse.of(List.of(otherAdmin), 0, 20, 1));
+
+		PageResponse<UserResponse> page = service.listAdmins(
+			null, null, null, false, null, 0, 20, "createdAt", "desc", orgAdmin
+		);
+
+		assertEquals(1, page.totalElements());
+		assertEquals("mayo_admin2", page.content().getFirst().username());
+		assertThrows(
+			ForbiddenOperationException.class,
+			() -> service.listAdmins(null, null, null, false, true, 0, 20, "createdAt", "desc", orgAdmin)
+		);
+	}
+
+	@Test
+	void updateAdmin_andPatchAdmin_syncWithKeycloakAndRejectNonAdminTarget() {
+		UUID adminId = UUID.randomUUID();
+		UserAccount target = UserAccount.builder()
+			.id(adminId)
+			.tenantId(TenantContext.PLATFORM_TENANT_ID)
+			.keycloakUserId("kc-admin-1")
+			.username("admin_one")
+			.email("old@deltacare.com")
+			.fullName("Old Name")
+			.role(Role.ADMIN)
+			.enabled(true)
+			.build();
+
+		when(adminQueryRepository.findByIdCrossTenant(adminId)).thenReturn(Optional.of(target));
+		when(userAccountRepository.findById(adminId)).thenReturn(Optional.of(target));
+		when(userAccountRepository.existsByEmailIgnoreCaseAndIdNot("new@deltacare.com", adminId)).thenReturn(false);
+		when(userAccountRepository.save(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
+
+		UserResponse updated = service.updateAdmin(
+			adminId,
+			new UpdateAdminRequest("New@DeltaCare.com", "New Name", false),
+			null,
+			superAdminAuth
+		);
+
+		assertEquals("new@deltacare.com", updated.email());
+		assertEquals("New Name", updated.fullName());
+		assertFalse(updated.enabled());
+		verify(keycloakIdentityService).updateUserProfile("kc-admin-1", "new@deltacare.com", "New Name", false);
+
+		UserResponse patched = service.patchAdmin(adminId, new PatchAdminRequest(null, "Patched Name", null), null, superAdminAuth);
+		assertEquals("Patched Name", patched.fullName());
+
+		UUID patientId = UUID.randomUUID();
+		UserAccount patient = UserAccount.builder()
+			.id(patientId)
+			.tenantId(TenantContext.PLATFORM_TENANT_ID)
+			.username("patient1")
+			.role(Role.PATIENT)
+			.build();
+		when(adminQueryRepository.findByIdCrossTenant(patientId)).thenReturn(Optional.of(patient));
+		when(userAccountRepository.findById(patientId)).thenReturn(Optional.of(patient));
+
+		assertThrows(
+			ResourceNotFoundException.class,
+			() -> service.patchAdmin(patientId, new PatchAdminRequest(null, "Nope", null), null, superAdminAuth)
+		);
+	}
+
+	@Test
+	void updateUser_blocksPromotingToSuperAdmin_andReplacesKeycloakRole() {
+		UUID userId = UUID.randomUUID();
+		UserAccount user = UserAccount.builder()
+			.id(userId)
+			.tenantId("mayo-clinic")
+			.keycloakUserId("kc-user-1")
+			.username("staff_one")
+			.email("staff@mayo.org")
+			.fullName("Staff One")
+			.role(Role.STAFF)
+			.enabled(true)
+			.build();
+
+		when(adminQueryRepository.findByIdCrossTenant(userId)).thenReturn(Optional.of(user));
+		when(userAccountRepository.findById(userId)).thenReturn(Optional.of(user));
+		when(userAccountRepository.save(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
+
+		assertThrows(
+			ForbiddenOperationException.class,
+			() -> service.updateUser(
+				userId,
+				new UpdateUserRequest("staff@mayo.org", "Staff One", Role.SUPER_ADMIN, true),
+				null,
+				superAdminAuth
+			)
+		);
+
+		UserResponse promoted = service.updateUser(
+			userId,
+			new UpdateUserRequest("staff@mayo.org", "Staff One", Role.ADMIN, true),
+			null,
+			superAdminAuth
+		);
+		assertEquals(Role.ADMIN, promoted.role());
+		verify(keycloakIdentityService).replaceRealmRole("kc-user-1", Role.STAFF, Role.ADMIN);
+	}
+
+	@Test
+	void resetAdminPassword_syncsKeycloakAndBlocksSuperAdmin() {
+		UUID adminId = UUID.randomUUID();
+		UserAccount admin = UserAccount.builder()
+			.id(adminId)
+			.tenantId(TenantContext.PLATFORM_TENANT_ID)
+			.keycloakUserId("kc-admin-9")
+			.username("admin_nine")
+			.role(Role.ADMIN)
+			.enabled(true)
+			.build();
+		when(adminQueryRepository.findByIdCrossTenant(adminId)).thenReturn(Optional.of(admin));
+		when(userAccountRepository.findById(adminId)).thenReturn(Optional.of(admin));
+		when(passwordEncoder.encode("NewStrong@999")).thenReturn("new-hash");
+
+		service.resetAdminPassword(adminId, new ResetPasswordRequest("NewStrong@999"), null, superAdminAuth);
+		verify(keycloakIdentityService).resetPassword("kc-admin-9", "NewStrong@999");
+		assertEquals("new-hash", admin.getPasswordHash());
+
+		UUID superId = UUID.randomUUID();
+		UserAccount superAdmin = UserAccount.builder()
+			.id(superId)
+			.tenantId(TenantContext.PLATFORM_TENANT_ID)
+			.username("superadmin")
+			.role(Role.SUPER_ADMIN)
+			.build();
+		when(adminQueryRepository.findByIdCrossTenant(superId)).thenReturn(Optional.of(superAdmin));
+		when(userAccountRepository.findById(superId)).thenReturn(Optional.of(superAdmin));
+
+		assertThrows(
+			ForbiddenOperationException.class,
+			() -> service.resetAdminPassword(superId, new ResetPasswordRequest("Hacked@123"), null, superAdminAuth)
+		);
+	}
+
+	@Test
 	void updateUserStatus_blocksModifyingSuperAdmin() {
 		UUID superAdminId = UUID.randomUUID();
 		UserAccount superAdmin = UserAccount.builder()
@@ -219,6 +453,7 @@ class AdminManagementServiceImplTest {
 			.role(Role.SUPER_ADMIN)
 			.enabled(true)
 			.build();
+		when(adminQueryRepository.findByIdCrossTenant(superAdminId)).thenReturn(Optional.of(superAdmin));
 		when(userAccountRepository.findById(superAdminId)).thenReturn(Optional.of(superAdmin));
 
 		assertThrows(
@@ -236,6 +471,7 @@ class AdminManagementServiceImplTest {
 			.username("superadmin")
 			.role(Role.SUPER_ADMIN)
 			.build();
+		when(adminQueryRepository.findByIdCrossTenant(superAdminId)).thenReturn(Optional.of(superAdmin));
 		when(userAccountRepository.findById(superAdminId)).thenReturn(Optional.of(superAdmin));
 
 		assertThrows(

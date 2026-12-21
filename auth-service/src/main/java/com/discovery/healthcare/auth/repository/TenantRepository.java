@@ -18,5 +18,7 @@ public interface TenantRepository extends JpaRepository<Tenant, UUID> {
 
 	boolean existsByDomainIgnoreCase(String domain);
 
+	boolean existsByDomainIgnoreCaseAndIdNot(String domain, UUID id);
+
 	List<Tenant> findAllByOrderByCreatedAtDesc();
 }

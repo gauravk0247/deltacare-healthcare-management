@@ -24,7 +24,11 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> 
 
 	boolean existsByEmailIgnoreCase(String email);
 
+	boolean existsByEmailIgnoreCaseAndIdNot(String email, UUID id);
+
 	boolean existsByRole(Role role);
+
+	Optional<UserAccount> findByIdAndRoleIn(UUID id, Collection<Role> roles);
 
 	List<UserAccount> findAllByOrderByCreatedAtDesc();
 

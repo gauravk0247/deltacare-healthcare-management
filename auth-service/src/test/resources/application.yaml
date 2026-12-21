@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: jdbc:h2:mem:auth_test_db;MODE=PostgreSQL;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:8090/realms/deltacare/protocol/openid-connect/certs
+
+eureka:
+  client:
+    enabled: false
+
+app:
+  keycloak:
+    enabled: false
+    server-url: http://localhost:8090
+    realm: deltacare
+    client-id: deltacare-auth-client
+    client-secret: deltacare-auth-secret
+    admin-realm: master
+    admin-client-id: admin-cli
+    admin-username: admin
+    admin-password: admin
+  super-admin:
+    username: superadmin
+    email: superadmin@deltacare.com
+    password: SuperAdmin@123
+    full-name: System Super Admin
+  services:
+    admin-service-url: http://admin-service
+    partner-service-url: http://partner-integration-service
+    auto-provision-tenant-schema: false
+    fail-on-schema-provision-error: false
+    connect-timeout-ms: 5000
+    read-timeout-ms: 30000

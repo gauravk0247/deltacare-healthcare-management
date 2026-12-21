@@ -5,8 +5,10 @@ import com.discovery.healthcare.auth.client.TenantSchemaProvisionResult;
 import com.discovery.healthcare.auth.config.KeycloakProperties;
 import com.discovery.healthcare.auth.config.ServiceClientProperties;
 import com.discovery.healthcare.auth.dto.request.CreateTenantRequest;
+import com.discovery.healthcare.auth.dto.request.UpdateTenantRequest;
 import com.discovery.healthcare.auth.dto.response.TenantResponse;
 import com.discovery.healthcare.auth.entity.Tenant;
+import com.discovery.healthcare.auth.exception.DuplicateResourceException;
 import com.discovery.healthcare.auth.mapper.TenantMapper;
 import com.discovery.healthcare.auth.repository.TenantRepository;
 import com.discovery.healthcare.auth.service.KeycloakIdentityService;
@@ -20,10 +22,13 @@ import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -57,7 +62,7 @@ class TenantServiceImplTest {
 			"http://admin-service", "http://partner-integration-service",
 			true, false, 5000, 30000
 		);
-		when(transactionTemplate.execute(any())).thenAnswer(inv -> {
+		lenient().when(transactionTemplate.execute(any())).thenAnswer(inv -> {
 			@SuppressWarnings("unchecked")
 			TransactionCallback<Tenant> callback = inv.getArgument(0);
 			return callback.doInTransaction(mock(TransactionStatus.class));
@@ -131,5 +136,47 @@ class TenantServiceImplTest {
 		));
 
 		verify(adminMigrationClient, never()).provisionTenantSchema(any(), any());
+	}
+
+	@Test
+	void updateTenant_updatesFieldsAndRejectsDuplicateDomain() {
+		TenantServiceImpl service = new TenantServiceImpl(
+			tenantRepository,
+			keycloakIdentityService,
+			keycloakProperties,
+			serviceClientProperties,
+			adminMigrationClient,
+			transactionTemplate,
+			new TenantMapper()
+		);
+
+		UUID tenantId = UUID.randomUUID();
+		Tenant existing = Tenant.builder()
+			.id(tenantId)
+			.tenantCode("mayo-clinic")
+			.organizationName("Mayo Clinic")
+			.domain("mayo.org")
+			.npiNumber("1234567890")
+			.stateCode("MN")
+			.contactEmail("admin@mayo.org")
+			.active(true)
+			.build();
+
+		when(tenantRepository.findById(tenantId)).thenReturn(Optional.of(existing));
+		when(tenantRepository.existsByDomainIgnoreCaseAndIdNot("mayoclinic.org", tenantId)).thenReturn(false);
+		when(tenantRepository.save(any(Tenant.class))).thenAnswer(inv -> inv.getArgument(0));
+
+		TenantResponse updated = service.updateTenant(tenantId, new UpdateTenantRequest(
+			"Mayo Clinic Health", "MayoClinic.org", "1111222233", "FL", "Ops@MayoClinic.org"
+		));
+
+		assertEquals("Mayo Clinic Health", updated.organizationName());
+		assertEquals("mayoclinic.org", updated.domain());
+		assertEquals("ops@mayoclinic.org", updated.contactEmail());
+
+		when(tenantRepository.existsByDomainIgnoreCaseAndIdNot("taken.org", tenantId)).thenReturn(true);
+		assertThrows(DuplicateResourceException.class, () -> service.updateTenant(tenantId, new UpdateTenantRequest(
+			"Mayo", "taken.org", "1111222233", "FL", "ops@taken.org"
+		)));
 	}
 }

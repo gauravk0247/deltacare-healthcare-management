@@ -1,6 +1,7 @@
 package com.discovery.healthcare.auth.service;
 
 import com.discovery.healthcare.auth.dto.request.CreateTenantRequest;
+import com.discovery.healthcare.auth.dto.request.UpdateTenantRequest;
 import com.discovery.healthcare.auth.dto.response.TenantResponse;
 
 import java.util.List;
@@ -16,6 +17,10 @@ public interface TenantService {
 	List<TenantResponse> listTenants();
 
 	TenantResponse getTenantByCode(String tenantCode);
+
+	TenantResponse getTenantById(UUID id);
+
+	TenantResponse updateTenant(UUID id, UpdateTenantRequest request);
 
 	TenantResponse updateTenantStatus(UUID id, boolean active);
 }

@@ -15,6 +15,7 @@ import com.discovery.healthcare.auth.repository.UserAccountRepository;
 import com.discovery.healthcare.auth.service.AuthService;
 import com.discovery.healthcare.auth.service.KeycloakIdentityService;
 import com.discovery.healthcare.auth.tenant.TenantContext;
+import com.discovery.healthcare.auth.tenant.TenantTransactionExecutor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -32,13 +33,13 @@ public class AuthServiceImpl implements AuthService {
 
 	private final UserAccountRepository userAccountRepository;
 	private final TenantRepository tenantRepository;
+	private final TenantTransactionExecutor tenantTx;
 	private final KeycloakIdentityService keycloakIdentityService;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtDecoder jwtDecoder;
 	private final UserMapper userMapper;
 
 	@Override
-	@Transactional(readOnly = true)
 	public AuthTokenResponse login(LoginRequest request) {
 		String targetTenant = (request.tenantId() != null && !request.tenantId().isBlank())
 			? TenantContext.normalize(request.tenantId())
@@ -46,7 +47,7 @@ public class AuthServiceImpl implements AuthService {
 
 		verifyTenantActive(targetTenant);
 
-		return TenantContext.executeInTenant(targetTenant, () -> {
+		return tenantTx.read(targetTenant, () -> {
 			String identifier = request.usernameOrEmail().trim();
 			UserAccount account = userAccountRepository
 				.findByUsernameIgnoreCaseOrEmailIgnoreCase(identifier, identifier)
@@ -68,7 +69,6 @@ public class AuthServiceImpl implements AuthService {
 	}
 
 	@Override
-	@Transactional(readOnly = true)
 	public AuthTokenResponse refresh(RefreshTokenRequest request) {
 		KeycloakIdentityService.KeycloakTokenPayload tokens =
 			keycloakIdentityService.refresh(request.refreshToken());
@@ -86,7 +86,7 @@ public class AuthServiceImpl implements AuthService {
 
 		verifyTenantActive(targetTenant);
 
-		return TenantContext.executeInTenant(targetTenant, () -> {
+		return tenantTx.read(targetTenant, () -> {
 			UserAccount account = userAccountRepository.findByUsernameIgnoreCase(username)
 				.orElseThrow(() -> new ResourceNotFoundException("User account not found: " + username));
 

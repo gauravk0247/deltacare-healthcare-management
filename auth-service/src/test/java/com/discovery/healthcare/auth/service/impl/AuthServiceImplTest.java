@@ -12,6 +12,7 @@ import com.discovery.healthcare.auth.repository.TenantRepository;
 import com.discovery.healthcare.auth.repository.UserAccountRepository;
 import com.discovery.healthcare.auth.service.KeycloakIdentityService;
 import com.discovery.healthcare.auth.tenant.TenantContext;
+import com.discovery.healthcare.auth.tenant.TenantTransactionExecutor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,12 +21,17 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
 
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -51,9 +57,13 @@ class AuthServiceImplTest {
 	@BeforeEach
 	void setUp() {
 		TenantContext.clear();
+		PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
+		lenient().when(txManager.getTransaction(any())).thenReturn(mock(TransactionStatus.class));
+		TenantTransactionExecutor tenantTx = new TenantTransactionExecutor(txManager);
 		authService = new AuthServiceImpl(
 			userAccountRepository,
 			tenantRepository,
+			tenantTx,
 			keycloakIdentityService,
 			passwordEncoder,
 			jwtDecoder,

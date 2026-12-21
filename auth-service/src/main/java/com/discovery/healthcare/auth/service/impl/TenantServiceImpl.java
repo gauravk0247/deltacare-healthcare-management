@@ -5,6 +5,7 @@ import com.discovery.healthcare.auth.client.TenantSchemaProvisionResult;
 import com.discovery.healthcare.auth.config.KeycloakProperties;
 import com.discovery.healthcare.auth.config.ServiceClientProperties;
 import com.discovery.healthcare.auth.dto.request.CreateTenantRequest;
+import com.discovery.healthcare.auth.dto.request.UpdateTenantRequest;
 import com.discovery.healthcare.auth.dto.response.TenantResponse;
 import com.discovery.healthcare.auth.entity.Tenant;
 import com.discovery.healthcare.auth.exception.DuplicateResourceException;
@@ -104,6 +105,35 @@ public class TenantServiceImpl implements TenantService {
 		Tenant tenant = tenantRepository.findByTenantCodeIgnoreCase(TenantContext.normalize(tenantCode))
 			.orElseThrow(() -> new ResourceNotFoundException("Tenant not found: " + tenantCode));
 		return tenantMapper.toResponse(tenant);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public TenantResponse getTenantById(UUID id) {
+		Tenant tenant = tenantRepository.findById(id)
+			.orElseThrow(() -> new ResourceNotFoundException("Tenant not found: " + id));
+		return tenantMapper.toResponse(tenant);
+	}
+
+	@Override
+	@Transactional
+	public TenantResponse updateTenant(UUID id, UpdateTenantRequest request) {
+		Tenant tenant = tenantRepository.findById(id)
+			.orElseThrow(() -> new ResourceNotFoundException("Tenant not found: " + id));
+
+		String normalizedDomain = request.domain().trim().toLowerCase();
+		if (!normalizedDomain.equalsIgnoreCase(tenant.getDomain())
+			&& tenantRepository.existsByDomainIgnoreCaseAndIdNot(normalizedDomain, id)) {
+			throw new DuplicateResourceException("Tenant domain already exists: " + normalizedDomain);
+		}
+
+		tenant.setOrganizationName(request.organizationName().trim());
+		tenant.setDomain(normalizedDomain);
+		tenant.setNpiNumber(request.npiNumber());
+		tenant.setStateCode(request.stateCode());
+		tenant.setContactEmail(request.contactEmail().trim().toLowerCase());
+
+		return tenantMapper.toResponse(tenantRepository.save(tenant));
 	}
 
 	@Override

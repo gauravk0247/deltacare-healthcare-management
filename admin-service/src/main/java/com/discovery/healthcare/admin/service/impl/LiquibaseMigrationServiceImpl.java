@@ -3,6 +3,8 @@ package com.discovery.healthcare.admin.service.impl;
 import com.discovery.healthcare.admin.config.LiquibaseMigrationProperties;
 import com.discovery.healthcare.admin.config.LiquibaseMigrationProperties.TenantStrategy;
 import com.discovery.healthcare.admin.dto.response.BulkMigrationResponse;
+import com.discovery.healthcare.admin.dto.response.MigrationHistoryResponse;
+import com.discovery.healthcare.admin.dto.response.PageResponse;
 import com.discovery.healthcare.admin.dto.response.TenantMigrationResponse;
 import com.discovery.healthcare.admin.entity.MigrationStatus;
 import com.discovery.healthcare.admin.entity.TenantMigrationHistory;
@@ -24,7 +26,11 @@ import liquibase.exception.LiquibaseException;
 import liquibase.resource.ClassLoaderResourceAccessor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -150,6 +156,35 @@ public class LiquibaseMigrationServiceImpl implements LiquibaseMigrationService 
 		} finally {
 			migrationLock.unlock();
 		}
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public PageResponse<MigrationHistoryResponse> listHistory(UUID tenantId, MigrationStatus status, int page, int size) {
+		int safePage = Math.max(page, 0);
+		int safeSize = Math.min(Math.max(size, 1), 100);
+		Pageable pageable = PageRequest.of(safePage, safeSize);
+
+		Page<TenantMigrationHistory> historyPage;
+		if (tenantId != null && status != null) {
+			historyPage = migrationHistoryRepository.findAllByTenantIdAndStatusOrderByExecutedAtDesc(tenantId, status, pageable);
+		} else if (tenantId != null) {
+			historyPage = migrationHistoryRepository.findAllByTenantIdOrderByExecutedAtDesc(tenantId, pageable);
+		} else if (status != null) {
+			historyPage = migrationHistoryRepository.findAllByStatusOrderByExecutedAtDesc(status, pageable);
+		} else {
+			historyPage = migrationHistoryRepository.findAllByOrderByExecutedAtDesc(pageable);
+		}
+
+		return PageResponse.from(historyPage.map(MigrationHistoryResponse::from));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public MigrationHistoryResponse getHistoryById(UUID id) {
+		TenantMigrationHistory history = migrationHistoryRepository.findById(id)
+			.orElseThrow(() -> new ResourceNotFoundException("Migration history record not found for id: " + id));
+		return MigrationHistoryResponse.from(history);
 	}
 
 	private TenantMigrationResponse runForTenantRecord(TenantRecord tenant, String tenantChangelogPath) {

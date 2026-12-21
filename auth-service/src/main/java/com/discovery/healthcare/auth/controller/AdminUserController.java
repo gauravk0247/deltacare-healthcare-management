@@ -1,13 +1,16 @@
 package com.discovery.healthcare.auth.controller;
 
 import com.discovery.healthcare.auth.dto.request.CreateAdminRequest;
+import com.discovery.healthcare.auth.dto.request.PatchUserRequest;
+import com.discovery.healthcare.auth.dto.request.ResetPasswordRequest;
 import com.discovery.healthcare.auth.dto.request.UpdateAdminStatusRequest;
+import com.discovery.healthcare.auth.dto.request.UpdateUserRequest;
 import com.discovery.healthcare.auth.dto.response.ApiResponse;
 import com.discovery.healthcare.auth.dto.response.UserResponse;
+import com.discovery.healthcare.auth.entity.Role;
 import com.discovery.healthcare.auth.service.AdminManagementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -16,11 +19,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,16 +47,23 @@ public class AdminUserController {
 		Authentication authentication
 	) {
 		UserResponse created = adminManagementService.createUser(request, authentication);
-		return ResponseEntity.status(HttpStatus.CREATED)
+		URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+			.path("/{id}")
+			.buildAndExpand(created.id())
+			.toUri();
+		return ResponseEntity.created(location)
 			.body(ApiResponse.ok("User account created successfully", created));
 	}
 
 	@GetMapping
 	public ResponseEntity<ApiResponse<List<UserResponse>>> listUsers(
 		@RequestParam(required = false) String tenantId,
+		@RequestParam(required = false) Role role,
+		@RequestParam(required = false) Boolean enabled,
+		@RequestParam(required = false) String search,
 		Authentication authentication
 	) {
-		List<UserResponse> users = adminManagementService.listUsers(tenantId, authentication);
+		List<UserResponse> users = adminManagementService.listUsers(tenantId, role, enabled, search, authentication);
 		return ResponseEntity.ok(ApiResponse.ok("Users fetched", users));
 	}
 
@@ -64,6 +77,28 @@ public class AdminUserController {
 		return ResponseEntity.ok(ApiResponse.ok("User fetched", user));
 	}
 
+	@PutMapping("/{id}")
+	public ResponseEntity<ApiResponse<UserResponse>> updateUser(
+		@PathVariable UUID id,
+		@RequestParam(required = false) String tenantId,
+		@Valid @RequestBody UpdateUserRequest request,
+		Authentication authentication
+	) {
+		UserResponse updated = adminManagementService.updateUser(id, request, tenantId, authentication);
+		return ResponseEntity.ok(ApiResponse.ok("User updated successfully", updated));
+	}
+
+	@PatchMapping("/{id}")
+	public ResponseEntity<ApiResponse<UserResponse>> patchUser(
+		@PathVariable UUID id,
+		@RequestParam(required = false) String tenantId,
+		@Valid @RequestBody PatchUserRequest request,
+		Authentication authentication
+	) {
+		UserResponse updated = adminManagementService.patchUser(id, request, tenantId, authentication);
+		return ResponseEntity.ok(ApiResponse.ok("User updated successfully", updated));
+	}
+
 	@PatchMapping("/{id}/status")
 	public ResponseEntity<ApiResponse<UserResponse>> updateUserStatus(
 		@PathVariable UUID id,
@@ -73,6 +108,17 @@ public class AdminUserController {
 	) {
 		UserResponse updated = adminManagementService.updateUserStatus(id, request, tenantId, authentication);
 		return ResponseEntity.ok(ApiResponse.ok("User status updated", updated));
+	}
+
+	@PatchMapping("/{id}/password")
+	public ResponseEntity<ApiResponse<Void>> resetUserPassword(
+		@PathVariable UUID id,
+		@RequestParam(required = false) String tenantId,
+		@Valid @RequestBody ResetPasswordRequest request,
+		Authentication authentication
+	) {
+		adminManagementService.resetUserPassword(id, request, tenantId, authentication);
+		return ResponseEntity.ok(ApiResponse.ok("User password reset successfully", null));
 	}
 
 	@DeleteMapping("/{id}")

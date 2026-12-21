@@ -38,6 +38,12 @@ public interface KeycloakIdentityService {
 
 	void ensureRealmRoleAssigned(String keycloakUserId, Role role);
 
+	void replaceRealmRole(String keycloakUserId, Role previousRole, Role newRole);
+
+	void updateUserProfile(String keycloakUserId, String email, String fullName, Boolean enabled);
+
+	void resetPassword(String keycloakUserId, String newPassword);
+
 	void updateUserEnabled(String keycloakUserId, boolean enabled);
 
 	void deleteUser(String keycloakUserId);
