@@ -9,7 +9,7 @@
         <outputRelativeToContentRoot value="true" />
         <module name="discovery-service" />
       </profile>
-      <profile name="Annotation profile for partner-integration-service" enabled="true">
+      <profile name="Annotation profile for provider-service" enabled="true">
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
@@ -21,8 +21,8 @@
         <module name="gateway-service" />
         <module name="patient-service" />
         <module name="provider-service" />
-        <module name="core-service" />
         <module name="admin-service" />
+        <module name="core-service" />
       </profile>
     </annotationProcessing>
   </component>
