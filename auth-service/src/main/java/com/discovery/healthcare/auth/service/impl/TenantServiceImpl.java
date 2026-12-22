@@ -76,6 +76,7 @@ public class TenantServiceImpl implements TenantService {
 				.stateCode(request.stateCode())
 				.contactEmail(request.contactEmail().trim().toLowerCase())
 				.keycloakOrgId(keycloakOrgId)
+				.keycloakRealm(keycloakProperties.realm())
 				.active(true)
 				.build();
 

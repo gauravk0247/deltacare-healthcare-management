@@ -28,6 +28,8 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> 
 
 	boolean existsByRole(Role role);
 
+	Optional<UserAccount> findFirstByRole(Role role);
+
 	Optional<UserAccount> findByIdAndRoleIn(UUID id, Collection<Role> roles);
 
 	List<UserAccount> findAllByOrderByCreatedAtDesc();

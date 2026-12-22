@@ -57,6 +57,7 @@ public class LiquibaseMigrationServiceImpl implements LiquibaseMigrationService 
 
 	private static final Pattern SAFE_SCHEMA_IDENTIFIER = Pattern.compile("^[a-zA-Z][a-zA-Z0-9_]{0,62}$");
 	private static final int MAX_ERROR_LENGTH = 2000;
+	private static final String PLATFORM_TENANT_CODE = "PLATFORM";
 
 	private final DataSource dataSource;
 	private final LiquibaseMigrationProperties properties;
@@ -87,9 +88,12 @@ public class LiquibaseMigrationServiceImpl implements LiquibaseMigrationService 
 				false
 			);
 
-			List<TenantRecord> tenants = includeInactive
+			List<TenantRecord> tenants = (includeInactive
 				? tenantRecordRepository.findAllByOrderByCreatedAtAsc()
-				: tenantRecordRepository.findAllByActiveTrueOrderByCreatedAtAsc();
+				: tenantRecordRepository.findAllByActiveTrueOrderByCreatedAtAsc())
+				.stream()
+				.filter(tenant -> !PLATFORM_TENANT_CODE.equalsIgnoreCase(tenant.getTenantCode()))
+				.toList();
 
 			List<TenantMigrationResponse> tenantResults = new ArrayList<>(tenants.size());
 			int succeeded = 0;
@@ -188,7 +192,8 @@ public class LiquibaseMigrationServiceImpl implements LiquibaseMigrationService 
 	}
 
 	private TenantMigrationResponse runForTenantRecord(TenantRecord tenant, String tenantChangelogPath) {
-		boolean schemaMode = properties.tenantStrategy() == TenantStrategy.SCHEMA;
+		boolean isPlatformTenant = PLATFORM_TENANT_CODE.equalsIgnoreCase(tenant.getTenantCode());
+		boolean schemaMode = !isPlatformTenant && properties.tenantStrategy() == TenantStrategy.SCHEMA;
 		String targetSchema = schemaMode
 			? buildTenantSchemaName(tenant.getTenantCode())
 			: properties.defaultSchema();

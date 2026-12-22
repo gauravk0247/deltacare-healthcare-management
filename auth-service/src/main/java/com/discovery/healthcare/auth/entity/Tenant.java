@@ -62,6 +62,9 @@ public class Tenant {
 	@Column(name = "keycloak_org_id", length = 64)
 	private String keycloakOrgId;
 
+	@Column(name = "keycloak_realm", length = 100)
+	private String keycloakRealm;
+
 	@Column(nullable = false)
 	@Builder.Default
 	private boolean active = true;

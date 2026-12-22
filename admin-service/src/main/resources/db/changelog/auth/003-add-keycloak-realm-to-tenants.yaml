@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: auth-003-add-keycloak-realm-to-tenants
+      author: deltacare
+      comment: Store Keycloak realm mapping per tenant (master realm for PLATFORM, application realm for tenants)
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: tenants
+                columnName: keycloak_realm
+      changes:
+        - addColumn:
+            tableName: tenants
+            columns:
+              - column:
+                  name: keycloak_realm
+                  type: VARCHAR(100)

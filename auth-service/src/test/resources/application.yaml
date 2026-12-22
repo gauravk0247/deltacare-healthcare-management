@@ -10,6 +10,13 @@ spring:
     hibernate:
       ddl-auto: create-drop
     open-in-view: false
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 5000
+            read-timeout: 30000
   security:
     oauth2:
       resourceserver:
@@ -31,15 +38,8 @@ app:
     admin-client-id: admin-cli
     admin-username: admin
     admin-password: admin
-  super-admin:
-    username: superadmin
-    email: superadmin@deltacare.com
-    password: SuperAdmin@123
-    full-name: System Super Admin
   services:
-    admin-service-url: http://admin-service
-    partner-service-url: http://partner-integration-service
+    admin-service-url: http://localhost:8085
+    partner-service-url: http://localhost:8086
     auto-provision-tenant-schema: false
     fail-on-schema-provision-error: false
-    connect-timeout-ms: 5000
-    read-timeout-ms: 30000

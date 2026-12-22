@@ -9,13 +9,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Ensures the single platform SUPER_ADMIN exists in both PostgreSQL ({@code PLATFORM} tenant)
- * and Keycloak on startup.
+ * Verifies the database-seeded singleton {@code SUPER_ADMIN} in the master {@code PLATFORM}
+ * tenant on startup and links its Keycloak user ID when Keycloak integration is enabled.
+ * Credentials are seeded in PostgreSQL (not in {@code application.yaml}).
  */
 @Component
 @RequiredArgsConstructor
@@ -25,52 +25,53 @@ public class SuperAdminInitializer implements ApplicationRunner {
 	private final UserAccountRepository userAccountRepository;
 	private final KeycloakIdentityService keycloakIdentityService;
 	private final KeycloakProperties keycloakProperties;
-	private final SuperAdminProperties superAdminProperties;
-	private final PasswordEncoder passwordEncoder;
 
 	@Override
 	@Transactional
 	public void run(ApplicationArguments args) {
 		TenantContext.runInTenant(TenantContext.PLATFORM_TENANT_ID, () -> {
-			if (userAccountRepository.existsByRole(Role.SUPER_ADMIN)) {
-				log.info("Singleton SUPER_ADMIN already initialized");
+			UserAccount superAdmin = userAccountRepository.findFirstByRole(Role.SUPER_ADMIN).orElse(null);
+			if (superAdmin == null) {
+				log.warn(
+					"No SUPER_ADMIN account found in master tenant '{}'. " +
+						"Ensure the PostgreSQL init script or Liquibase seed changelog has been executed.",
+					TenantContext.PLATFORM_TENANT_ID
+				);
 				return;
 			}
 
-			String username = superAdminProperties.username().trim();
-			String email = superAdminProperties.email().trim().toLowerCase();
-			String keycloakUserId = null;
-
-			if (keycloakProperties.enabled()) {
-				keycloakUserId = keycloakIdentityService.findUserIdByUsername(username)
-					.map(existingId -> {
-						keycloakIdentityService.ensureRealmRoleAssigned(existingId, Role.SUPER_ADMIN);
-						return existingId;
-					})
-					.orElseGet(() -> keycloakIdentityService.createUser(
-						TenantContext.PLATFORM_TENANT_ID,
-						null,
-						username,
-						email,
-						superAdminProperties.fullName(),
-						superAdminProperties.password(),
-						Role.SUPER_ADMIN
-					));
+			if (keycloakProperties.enabled()
+				&& (superAdmin.getKeycloakUserId() == null || superAdmin.getKeycloakUserId().isBlank())) {
+				try {
+					keycloakIdentityService.findUserIdByUsername(superAdmin.getUsername())
+						.ifPresentOrElse(
+							existingId -> {
+								keycloakIdentityService.ensureRealmRoleAssigned(existingId, Role.SUPER_ADMIN);
+								superAdmin.setKeycloakUserId(existingId);
+								userAccountRepository.save(superAdmin);
+								log.info(
+									"Linked DB SUPER_ADMIN account '{}' to Keycloak user ID '{}'",
+									superAdmin.getUsername(), existingId
+								);
+							},
+							() -> log.warn(
+								"DB SUPER_ADMIN account '{}' is not yet linked to a Keycloak user in realm '{}'. " +
+									"Create the user in Keycloak or import the realm configuration to enable OIDC login.",
+								superAdmin.getUsername(), keycloakProperties.realm()
+							)
+						);
+				} catch (RuntimeException ex) {
+					log.warn(
+						"Could not verify Keycloak link for SUPER_ADMIN '{}': {}",
+						superAdmin.getUsername(), ex.getMessage()
+					);
+				}
 			}
 
-			UserAccount superAdmin = UserAccount.builder()
-				.tenantId(TenantContext.PLATFORM_TENANT_ID)
-				.keycloakUserId(keycloakUserId)
-				.username(username)
-				.email(email)
-				.passwordHash(passwordEncoder.encode(superAdminProperties.password()))
-				.fullName(superAdminProperties.fullName())
-				.role(Role.SUPER_ADMIN)
-				.enabled(true)
-				.build();
-
-			userAccountRepository.save(superAdmin);
-			log.info("Initialized singleton SUPER_ADMIN account '{}'", username);
+			log.info(
+				"Verified singleton SUPER_ADMIN account '{}' in master tenant '{}'",
+				superAdmin.getUsername(), TenantContext.PLATFORM_TENANT_ID
+			);
 		});
 	}
 }

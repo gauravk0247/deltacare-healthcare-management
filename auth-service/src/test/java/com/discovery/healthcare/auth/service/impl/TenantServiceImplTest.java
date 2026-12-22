@@ -58,10 +58,7 @@ class TenantServiceImplTest {
 			false, "http://localhost:8090", "deltacare", "client", "secret",
 			"master", "admin-cli", "admin", "admin"
 		);
-		serviceClientProperties = new ServiceClientProperties(
-			"http://admin-service", "http://partner-integration-service",
-			true, false, 5000, 30000
-		);
+		serviceClientProperties = new ServiceClientProperties("", "", true, false);
 		lenient().when(transactionTemplate.execute(any())).thenAnswer(inv -> {
 			@SuppressWarnings("unchecked")
 			TransactionCallback<Tenant> callback = inv.getArgument(0);
@@ -108,10 +105,7 @@ class TenantServiceImplTest {
 
 	@Test
 	void createTenant_skipsSchemaProvisioningWhenDisabled() {
-		ServiceClientProperties disabledProps = new ServiceClientProperties(
-			"http://admin-service", "http://partner-integration-service",
-			false, false, 5000, 30000
-		);
+		ServiceClientProperties disabledProps = new ServiceClientProperties("", "", false, false);
 		TenantServiceImpl service = new TenantServiceImpl(
 			tenantRepository,
 			keycloakIdentityService,

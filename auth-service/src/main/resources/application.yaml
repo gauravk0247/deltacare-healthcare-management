@@ -21,6 +21,17 @@ spring:
       resourceserver:
         jwt:
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8090/realms/deltacare/protocol/openid-connect/certs}
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: ${INTER_SERVICE_CONNECT_TIMEOUT_MS:5000}
+            read-timeout: ${INTER_SERVICE_READ_TIMEOUT_MS:30000}
+            logger-level: basic
+          admin-service:
+            connect-timeout: ${INTER_SERVICE_CONNECT_TIMEOUT_MS:5000}
+            read-timeout: ${INTER_SERVICE_READ_TIMEOUT_MS:30000}
 
 eureka:
   client:
@@ -46,15 +57,10 @@ app:
     admin-client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:admin-cli}
     admin-username: ${KEYCLOAK_ADMIN_USERNAME:admin}
     admin-password: ${KEYCLOAK_ADMIN_PASSWORD:admin}
-  super-admin:
-    username: ${SUPER_ADMIN_USERNAME:superadmin}
-    email: ${SUPER_ADMIN_EMAIL:superadmin@deltacare.com}
-    password: ${SUPER_ADMIN_PASSWORD:SuperAdmin@123}
-    full-name: ${SUPER_ADMIN_FULL_NAME:System Super Admin}
   services:
-    admin-service-url: ${ADMIN_SERVICE_URL:http://admin-service}
-    partner-service-url: ${PARTNER_SERVICE_URL:http://partner-integration-service}
+    # Leave empty to resolve via Eureka + Spring Cloud LoadBalancer (Feign).
+    # Set explicitly only to bypass Eureka (e.g. http://localhost:8085).
+    admin-service-url: ${ADMIN_SERVICE_URL:}
+    partner-service-url: ${PARTNER_SERVICE_URL:}
     auto-provision-tenant-schema: ${AUTO_PROVISION_TENANT_SCHEMA:true}
     fail-on-schema-provision-error: ${FAIL_ON_SCHEMA_PROVISION_ERROR:false}
-    connect-timeout-ms: ${INTER_SERVICE_CONNECT_TIMEOUT_MS:5000}
-    read-timeout-ms: ${INTER_SERVICE_READ_TIMEOUT_MS:30000}

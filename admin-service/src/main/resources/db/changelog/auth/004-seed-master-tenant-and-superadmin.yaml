@@ -1,0 +1,85 @@
+databaseChangeLog:
+  - changeSet:
+      id: auth-004-seed-master-tenant
+      author: deltacare
+      comment: Idempotently ensure the master PLATFORM tenant exists in public.tenants
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM tenants WHERE tenant_code = 'PLATFORM'
+      changes:
+        - insert:
+            tableName: tenants
+            columns:
+              - column:
+                  name: id
+                  value: 00000000-0000-0000-0000-000000000001
+              - column:
+                  name: tenant_code
+                  value: PLATFORM
+              - column:
+                  name: organization_name
+                  value: DeltaCare Platform
+              - column:
+                  name: domain
+                  value: platform.deltacare.local
+              - column:
+                  name: contact_email
+                  value: superadmin@deltacare.com
+              - column:
+                  name: keycloak_realm
+                  value: master
+              - column:
+                  name: active
+                  valueBoolean: true
+              - column:
+                  name: created_at
+                  valueComputed: CURRENT_TIMESTAMP
+              - column:
+                  name: updated_at
+                  valueComputed: CURRENT_TIMESTAMP
+
+  - changeSet:
+      id: auth-004-seed-super-admin-user
+      author: deltacare
+      comment: Idempotently ensure the singleton SUPER_ADMIN exists in the master PLATFORM tenant
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM auth_users WHERE role = 'SUPER_ADMIN'
+      changes:
+        - insert:
+            tableName: auth_users
+            columns:
+              - column:
+                  name: id
+                  value: 00000000-0000-0000-0000-000000000002
+              - column:
+                  name: tenant_id
+                  value: PLATFORM
+              - column:
+                  name: username
+                  value: superadmin
+              - column:
+                  name: email
+                  value: superadmin@deltacare.com
+              - column:
+                  name: password_hash
+                  value: $2a$10$JfdxIUCJQLEvjCKEXhRic.CnziAd/92VPMPJlUc97Q5.VuJXjU2P2
+              - column:
+                  name: full_name
+                  value: System Super Admin
+              - column:
+                  name: role
+                  value: SUPER_ADMIN
+              - column:
+                  name: enabled
+                  valueBoolean: true
+              - column:
+                  name: created_at
+                  valueComputed: CURRENT_TIMESTAMP
+              - column:
+                  name: updated_at
+                  valueComputed: CURRENT_TIMESTAMP

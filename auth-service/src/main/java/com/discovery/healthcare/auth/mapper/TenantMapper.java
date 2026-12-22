@@ -25,6 +25,7 @@ public class TenantMapper {
 			tenant.getStateCode(),
 			tenant.getContactEmail(),
 			tenant.getKeycloakOrgId(),
+			tenant.getKeycloakRealm(),
 			tenant.isActive(),
 			tenant.getCreatedAt(),
 			tenant.getUpdatedAt(),

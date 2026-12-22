@@ -201,4 +201,63 @@ class MigrationControllerIntegrationTest {
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.success").value(false));
 	}
+
+	@Test
+	void liquibaseSeedsSuperAdminAndSkipsCreatingSeparatePlatformSchema() {
+		Integer superAdminCount = jdbcTemplate.queryForObject(
+			"SELECT COUNT(*) FROM auth_users WHERE tenant_id = 'PLATFORM' AND role = 'SUPER_ADMIN'",
+			Integer.class
+		);
+		assertThat(superAdminCount).isEqualTo(1);
+
+		Integer keycloakRealmCol = jdbcTemplate.queryForObject(
+			"SELECT COUNT(*) FROM information_schema.columns WHERE LOWER(table_schema) = 'public' AND LOWER(table_name) = 'tenants' AND LOWER(column_name) = 'keycloak_realm'",
+			Integer.class
+		);
+		assertThat(keycloakRealmCol).isEqualTo(1);
+
+		Timestamp now = Timestamp.from(Instant.now());
+		jdbcTemplate.update(
+			"""
+			INSERT INTO tenants (id, tenant_code, organization_name, domain, contact_email, keycloak_realm, active, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			""",
+			UUID.fromString("00000000-0000-0000-0000-000000000001"),
+			"PLATFORM",
+			"DeltaCare Platform",
+			"platform.deltacare.local",
+			"superadmin@deltacare.com",
+			"master",
+			true,
+			now,
+			now
+		);
+
+		LiquibaseMigrationProperties schemaProps = new LiquibaseMigrationProperties(
+			LiquibaseMigrationProperties.TenantStrategy.SCHEMA,
+			"classpath:db/changelog/db.changelog-master.yaml",
+			"classpath:db/changelog/db.changelog-tenant.yaml",
+			"PUBLIC",
+			"tenant_"
+		);
+		LiquibaseMigrationServiceImpl schemaService = new LiquibaseMigrationServiceImpl(
+			dataSource, schemaProps, tenantRecordRepository, historyRepository
+		);
+
+		try {
+			var bulk = schemaService.applyAll(false);
+			assertThat(bulk.tenantResults())
+				.extracting(r -> r.tenantCode())
+				.doesNotContain("PLATFORM")
+				.containsExactly("acme-clinic");
+
+			Integer platformSchemaCount = jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM information_schema.schemata WHERE LOWER(schema_name) = 'tenant_platform'",
+				Integer.class
+			);
+			assertThat(platformSchemaCount).isZero();
+		} finally {
+			jdbcTemplate.execute("DROP SCHEMA IF EXISTS tenant_acme_clinic CASCADE");
+		}
+	}
 }

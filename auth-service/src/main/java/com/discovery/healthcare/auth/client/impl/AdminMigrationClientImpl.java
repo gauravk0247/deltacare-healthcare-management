@@ -2,48 +2,33 @@ package com.discovery.healthcare.auth.client.impl;
 
 import com.discovery.healthcare.auth.client.AdminMigrationClient;
 import com.discovery.healthcare.auth.client.TenantSchemaProvisionResult;
+import com.discovery.healthcare.auth.client.feign.AdminMigrationFeignClient;
 import com.discovery.healthcare.auth.config.ServiceClientProperties;
 import com.discovery.healthcare.auth.dto.response.ApiResponse;
 import com.discovery.healthcare.auth.exception.ExternalAuthProviderException;
-import com.discovery.healthcare.auth.tenant.TenantContext;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
 
 import java.util.UUID;
 
 /**
- * Calls {@code admin-service} via Eureka service discovery to create and migrate a newly
- * onboarded hospital/provider tenant's dedicated PostgreSQL schema.
+ * Calls {@code admin-service} via Spring Cloud OpenFeign and Eureka service discovery
+ * to create and migrate a newly onboarded hospital/provider tenant's dedicated PostgreSQL schema.
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class AdminMigrationClientImpl implements AdminMigrationClient {
 
-	private static final ParameterizedTypeReference<ApiResponse<TenantSchemaProvisionResult>> RESPONSE_TYPE =
-		new ParameterizedTypeReference<>() { };
-
-	private final RestClient adminServiceRestClient;
+	private final AdminMigrationFeignClient adminMigrationFeignClient;
 	private final ServiceClientProperties properties;
-
-	public AdminMigrationClientImpl(
-		@Qualifier("adminServiceRestClient") RestClient adminServiceRestClient,
-		ServiceClientProperties properties
-	) {
-		this.adminServiceRestClient = adminServiceRestClient;
-		this.properties = properties;
-	}
 
 	@Override
 	public TenantSchemaProvisionResult provisionTenantSchema(UUID tenantId, String tenantCode) {
 		try {
-			ApiResponse<TenantSchemaProvisionResult> response = adminServiceRestClient.post()
-				.uri("/api/v1/admin/migrations/tenants/{tenantId}/apply", tenantId)
-				.header(TenantContext.TENANT_HEADER, tenantCode)
-				.retrieve()
-				.body(RESPONSE_TYPE);
+			ApiResponse<TenantSchemaProvisionResult> response =
+				adminMigrationFeignClient.applyForTenant(tenantId, false, tenantCode);
 
 			if (response == null || response.data() == null) {
 				String message = "Empty response from admin-service while provisioning schema for tenant: " + tenantCode;
@@ -52,7 +37,7 @@ public class AdminMigrationClientImpl implements AdminMigrationClient {
 
 			TenantSchemaProvisionResult result = response.data();
 			log.info(
-				"Provisioned schema '{}' for tenant '{}' ({}) via admin-service (status={}, appliedChangesets={})",
+				"Provisioned schema '{}' for tenant '{}' ({}) via admin-service Feign client (status={}, appliedChangesets={})",
 				result.targetSchema(), tenantCode, tenantId, result.status(), result.appliedChangesets()
 			);
 			return result;
@@ -63,7 +48,7 @@ public class AdminMigrationClientImpl implements AdminMigrationClient {
 
 	private TenantSchemaProvisionResult handleFailure(UUID tenantId, String tenantCode, String message, Throwable cause) {
 		log.error(
-			"Failed to provision schema for tenant '{}' ({}) via admin-service: {}",
+			"Failed to provision schema for tenant '{}' ({}) via admin-service Feign client: {}",
 			tenantCode, tenantId, message, cause
 		);
 		if (properties.failOnSchemaProvisionError()) {

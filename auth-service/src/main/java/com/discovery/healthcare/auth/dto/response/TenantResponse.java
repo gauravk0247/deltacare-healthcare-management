@@ -18,6 +18,7 @@ public record TenantResponse(
 	String stateCode,
 	String contactEmail,
 	String keycloakOrgId,
+	String keycloakRealm,
 	boolean active,
 	Instant createdAt,
 	Instant updatedAt,

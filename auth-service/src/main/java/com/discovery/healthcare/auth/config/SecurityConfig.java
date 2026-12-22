@@ -27,7 +27,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-@EnableConfigurationProperties({KeycloakProperties.class, SuperAdminProperties.class, ServiceClientProperties.class})
+@EnableConfigurationProperties({KeycloakProperties.class, ServiceClientProperties.class})
 @RequiredArgsConstructor
 public class SecurityConfig {
 
