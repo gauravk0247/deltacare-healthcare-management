@@ -1,0 +1,1556 @@
+{
+  "info": {
+    "_postman_id": "c9193829-5e6f-4da1-a3b9-72c64a0d7ffd",
+    "name": "DeltaCare - auth-service",
+    "description": "Standalone collection for `auth-service` (port `8081`, gateway `8082`).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "authBaseUrl",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "authServiceUrl",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "activeTenantId",
+      "value": "PLATFORM",
+      "type": "string"
+    },
+    {
+      "key": "tenantId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tenantCode",
+      "value": "mayo-clinic-mn",
+      "type": "string"
+    },
+    {
+      "key": "adminId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Public login, token refresh, logout, and authenticated current-user profile endpoints (`/api/v1/auth`).",
+      "item": [
+        {
+          "name": "Login (Save Tokens)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "X-Tenant-ID",
+                "value": "{{tenantCode}}",
+                "description": "Optional tenant header. For authenticated requests, the JWT tenant_id claim takes precedence; defaults to PLATFORM.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Public endpoint. Authenticates user credentials via Keycloak and returns `accessToken` + `refreshToken`.\n\nSeeded SUPER_ADMIN credentials (from `docker/postgres/init/01-init-master-tenant-and-superadmin.sql`):\n- `usernameOrEmail`: `superadmin`\n- `password`: `SuperAdmin@123`\n- `tenantId`: `PLATFORM`\n\nAutomatically stores `accessToken` and `refreshToken` into Postman variables.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usernameOrEmail\": \"superadmin\",\n  \"password\": \"SuperAdmin@123\",\n  \"tenantId\": \"PLATFORM\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const saveVar = (key, value) => {",
+                  "  if (value === undefined || value === null || value === \"\") return;",
+                  "  if (pm.environment.name) {",
+                  "    pm.environment.set(key, value);",
+                  "  }",
+                  "  pm.collectionVariables.set(key, value);",
+                  "};",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const json = pm.response.json();",
+                  "  const data = json && json.data;",
+                  "  if (data) {",
+                  "    saveVar(\"accessToken\", data.accessToken);",
+                  "    saveVar(\"refreshToken\", data.refreshToken);",
+                  "    if (data.user && data.user.tenantId) {",
+                  "      saveVar(\"activeTenantId\", data.user.tenantId);",
+                  "    }",
+                  "    console.log(\"Saved accessToken and refreshToken.\");",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/auth/refresh",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Public endpoint. Exchanges a valid `refreshToken` for a new `accessToken` and `refreshToken`.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const saveVar = (key, value) => {",
+                  "  if (value === undefined || value === null || value === \"\") return;",
+                  "  if (pm.environment.name) {",
+                  "    pm.environment.set(key, value);",
+                  "  }",
+                  "  pm.collectionVariables.set(key, value);",
+                  "};",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const json = pm.response.json();",
+                  "  const data = json && json.data;",
+                  "  if (data) {",
+                  "    saveVar(\"accessToken\", data.accessToken);",
+                  "    saveVar(\"refreshToken\", data.refreshToken);",
+                  "    if (data.user && data.user.tenantId) {",
+                  "      saveVar(\"activeTenantId\", data.user.tenantId);",
+                  "    }",
+                  "    console.log(\"Saved accessToken and refreshToken.\");",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Public endpoint. Invalidates the provided `refreshToken` session and clears saved Postman tokens.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  if (pm.environment.name) {",
+                  "    pm.environment.set(\"accessToken\", \"\");",
+                  "    pm.environment.set(\"refreshToken\", \"\");",
+                  "  }",
+                  "  pm.collectionVariables.set(\"accessToken\", \"\");",
+                  "  pm.collectionVariables.set(\"refreshToken\", \"\");",
+                  "  console.log(\"Cleared accessToken and refreshToken.\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Current User (/me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Authenticated endpoint. Returns the profile for the currently logged-in JWT principal."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Tenants",
+      "description": "SUPER_ADMIN-only endpoints for onboarding and managing US healthcare provider tenants (`/api/v1/tenants`).",
+      "item": [
+        {
+          "name": "Create Tenant (Onboard)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/tenants",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants"
+              ]
+            },
+            "description": "Requires `ROLE_SUPER_ADMIN`. Onboards a new healthcare provider tenant and triggers schema provisioning in `admin-service` (when enabled).\n\nValidation rules:\n- `tenantCode`: required, 3-63 chars, `^[a-z0-9][a-z0-9-]{2,62}$`\n- `organizationName`: required, 2-200 chars\n- `domain`: required, 3-150 chars\n- `npiNumber`: optional, exactly 10 digits\n- `stateCode`: optional, 2 uppercase letters (e.g. `MN`, `TX`, `CA`)\n- `contactEmail`: required, valid email",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenantCode\": \"mayo-clinic-mn\",\n  \"organizationName\": \"Mayo Clinic Minnesota\",\n  \"domain\": \"mayo-mn.deltacare.local\",\n  \"npiNumber\": \"1234567890\",\n  \"stateCode\": \"MN\",\n  \"contactEmail\": \"admin@mayo-mn.deltacare.local\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const saveVar = (key, value) => {",
+                  "  if (value === undefined || value === null || value === \"\") return;",
+                  "  if (pm.environment.name) {",
+                  "    pm.environment.set(key, value);",
+                  "  }",
+                  "  pm.collectionVariables.set(key, value);",
+                  "};",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const json = pm.response.json();",
+                  "  if (json && json.data) {",
+                  "    saveVar(\"tenantId\", json.data.id);",
+                  "    saveVar(\"tenantCode\", json.data.tenantCode);",
+                  "    console.log(\"Saved tenantId:\", json.data.id, \"tenantCode:\", json.data.tenantCode);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List All Tenants",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/tenants",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants"
+              ]
+            },
+            "description": "Requires `ROLE_SUPER_ADMIN`. Lists all registered tenants."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Tenant by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/tenants/id/:id",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                "id",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{tenantId}}",
+                  "description": "Tenant UUID"
+                }
+              ]
+            },
+            "description": "Requires `ROLE_SUPER_ADMIN`. Fetches a single tenant by UUID."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Tenant by Code",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/tenants/:tenantCode",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                ":tenantCode"
+              ],
+              "variable": [
+                {
+                  "key": "tenantCode",
+                  "value": "{{tenantCode}}",
+                  "description": "Tenant code (e.g. mayo-clinic-mn)"
+                }
+              ]
+            },
+            "description": "Requires `ROLE_SUPER_ADMIN`. Fetches a single tenant by its `tenantCode`."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Tenant",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/tenants/:id",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{tenantId}}",
+                  "description": "Tenant UUID"
+                }
+              ]
+            },
+            "description": "Requires `ROLE_SUPER_ADMIN`. Updates mutable fields of an existing tenant.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationName\": \"Mayo Clinic Minnesota - Updated\",\n  \"domain\": \"mayo-mn.deltacare.local\",\n  \"npiNumber\": \"1234567890\",\n  \"stateCode\": \"MN\",\n  \"contactEmail\": \"ops@mayo-mn.deltacare.local\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Tenant Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/tenants/:id/status",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                ":id",
+                "status"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{tenantId}}",
+                  "description": "Tenant UUID"
+                }
+              ]
+            },
+            "description": "Requires `ROLE_SUPER_ADMIN`. Activates (`true`) or deactivates (`false`) a tenant.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin Accounts",
+      "description": "Manage platform and organization `ADMIN` accounts (`/api/v1/admin/admins`).\n\n- `SUPER_ADMIN`: can manage admins across all tenants or filter by `tenantId`.\n- `ADMIN`: can view/manage fellow admins in their own tenant scope.\n- The singleton `SUPER_ADMIN` account is read-only here.",
+      "item": [
+        {
+          "name": "Create Admin Account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/admins",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "admins"
+              ]
+            },
+            "description": "Creates an `ADMIN` account (role is always `ADMIN`). Saves returned `id` to `{{adminId}}`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"orgadmin1\",\n  \"email\": \"orgadmin1@mayo-mn.deltacare.local\",\n  \"password\": \"TempPassword@123\",\n  \"fullName\": \"Jane Doe\",\n  \"tenantId\": \"{{tenantCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const saveVar = (key, value) => {",
+                  "  if (value === undefined || value === null || value === \"\") return;",
+                  "  if (pm.environment.name) {",
+                  "    pm.environment.set(key, value);",
+                  "  }",
+                  "  pm.collectionVariables.set(key, value);",
+                  "};",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const json = pm.response.json();",
+                  "  if (json && json.data && json.data.id) {",
+                  "    saveVar(\"adminId\", json.data.id);",
+                  "    console.log(\"Saved adminId:\", json.data.id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Admin Accounts (Paginated)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/admins?page=0&size=20&sortBy=createdAt&sortDir=desc",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "admins"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "{{tenantCode}}",
+                  "description": "Filter by tenant code (SUPER_ADMIN)",
+                  "disabled": true
+                },
+                {
+                  "key": "enabled",
+                  "value": "true",
+                  "description": "Filter by enabled status",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "jane",
+                  "description": "Search username, email, or full name",
+                  "disabled": true
+                },
+                {
+                  "key": "includeSuperAdmin",
+                  "value": "false",
+                  "description": "Include SUPER_ADMIN record in results",
+                  "disabled": true
+                },
+                {
+                  "key": "allTenants",
+                  "value": "true",
+                  "description": "Query across all tenants (SUPER_ADMIN)",
+                  "disabled": true
+                },
+                {
+                  "key": "includeDeleted",
+                  "value": "false",
+                  "description": "Set true to include soft-deleted admin accounts",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Zero-based page index"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "Page size"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "createdAt",
+                  "description": "createdAt | updatedAt | username | email | fullName | enabled | deleted | deletedAt | tenantId"
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "description": "asc | desc"
+                }
+              ]
+            },
+            "description": "Lists admin accounts with pagination, filtering, and sorting.\n\nAllowed `sortBy` values: `createdAt`, `updatedAt`, `username`, `email`, `fullName`, `enabled`, `deleted`, `deletedAt`, `tenantId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Admin by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/admins/:id",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "admins",
+                ":id"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "{{tenantCode}}",
+                  "description": "Optional tenant scope (SUPER_ADMIN)",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{adminId}}",
+                  "description": "Admin account UUID"
+                }
+              ]
+            },
+            "description": "Fetches a single admin account by UUID."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Admin (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/admins/:id",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "admins",
+                ":id"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "{{tenantCode}}",
+                  "description": "Optional tenant scope (SUPER_ADMIN)",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{adminId}}",
+                  "description": "Admin account UUID"
+                }
+              ]
+            },
+            "description": "Full update of an admin account (`email` and `fullName` are required).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"orgadmin1.updated@mayo-mn.deltacare.local\",\n  \"fullName\": \"Jane A. Doe\",\n  \"enabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Patch Admin (Partial)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/admins/:id",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "admins",
+                ":id"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "{{tenantCode}}",
+                  "description": "Optional tenant scope (SUPER_ADMIN)",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{adminId}}",
+                  "description": "Admin account UUID"
+                }
+              ]
+            },
+            "description": "Partial update of an admin account. Omitted or null fields are left unchanged.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Jane Alice Doe\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Admin Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/admins/:id/status",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "admins",
+                ":id",
+                "status"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "{{tenantCode}}",
+                  "description": "Optional tenant scope (SUPER_ADMIN)",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{adminId}}",
+                  "description": "Admin account UUID"
+                }
+              ]
+            },
+            "description": "Enables (`true`) or disables (`false`) an admin account.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reset Admin Password",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/admins/:id/password",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "admins",
+                ":id",
+                "password"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "{{tenantCode}}",
+                  "description": "Optional tenant scope (SUPER_ADMIN)",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{adminId}}",
+                  "description": "Admin account UUID"
+                }
+              ]
+            },
+            "description": "Resets an admin password (8-100 characters).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newPassword\": \"NewSecurePassword@123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Admin",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/admins/:id",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "admins",
+                ":id"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "{{tenantCode}}",
+                  "description": "Optional tenant scope (SUPER_ADMIN)",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{adminId}}",
+                  "description": "Admin account UUID"
+                }
+              ]
+            },
+            "description": "Soft-deletes an admin account (`deleted = true`, `enabled = false`, sets `deletedAt`, and disables the user in Keycloak). SUPER_ADMIN cannot be deleted."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin Users",
+      "description": "Multi-tenant user management endpoints (`/api/v1/admin/users`).\n\nAllowed roles: `ADMIN`, `PROVIDER`, `PATIENT`, `STAFF`, `NURSE`, `RECEPTIONIST`, `BILLING_SPECIALIST`. (`SUPER_ADMIN` cannot be created or mutated here.)",
+      "item": [
+        {
+          "name": "Create User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/users",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users"
+              ]
+            },
+            "description": "Provisions a user account inside a tenant. Saves returned `id` to `{{userId}}`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"dr.smith\",\n  \"email\": \"dr.smith@mayo-mn.deltacare.local\",\n  \"password\": \"TempPassword@123\",\n  \"fullName\": \"Dr. John Smith\",\n  \"role\": \"PROVIDER\",\n  \"tenantId\": \"{{tenantCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const saveVar = (key, value) => {",
+                  "  if (value === undefined || value === null || value === \"\") return;",
+                  "  if (pm.environment.name) {",
+                  "    pm.environment.set(key, value);",
+                  "  }",
+                  "  pm.collectionVariables.set(key, value);",
+                  "};",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const json = pm.response.json();",
+                  "  if (json && json.data && json.data.id) {",
+                  "    saveVar(\"userId\", json.data.id);",
+                  "    console.log(\"Saved userId:\", json.data.id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/users",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "{{tenantCode}}",
+                  "description": "Filter by tenant code",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "PROVIDER",
+                  "description": "ADMIN | PROVIDER | PATIENT | STAFF | NURSE | RECEPTIONIST | BILLING_SPECIALIST",
+                  "disabled": true
+                },
+                {
+                  "key": "enabled",
+                  "value": "true",
+                  "description": "Filter by enabled status",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "smith",
+                  "description": "Search username, email, or full name",
+                  "disabled": true
+                },
+                {
+                  "key": "includeDeleted",
+                  "value": "false",
+                  "description": "Set true to include soft-deleted users",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Lists users with optional filters for `tenantId`, `role`, `enabled`, and `search`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get User by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/users/:id",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                ":id"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "{{tenantCode}}",
+                  "description": "Optional tenant scope",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{userId}}",
+                  "description": "User UUID"
+                }
+              ]
+            },
+            "description": "Fetches a single user account by UUID."
+          },
+          "response": []
+        },
+        {
+          "name": "Update User (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/users/:id",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                ":id"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "{{tenantCode}}",
+                  "description": "Optional tenant scope",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{userId}}",
+                  "description": "User UUID"
+                }
+              ]
+            },
+            "description": "Full update of a user account (`email` and `fullName` are required).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"dr.smith.updated@mayo-mn.deltacare.local\",\n  \"fullName\": \"Dr. John M. Smith\",\n  \"role\": \"PROVIDER\",\n  \"enabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Patch User (Partial)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/users/:id",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                ":id"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "{{tenantCode}}",
+                  "description": "Optional tenant scope",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{userId}}",
+                  "description": "User UUID"
+                }
+              ]
+            },
+            "description": "Partial update of a user account. Null/omitted fields remain unchanged.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Dr. John Michael Smith\",\n  \"role\": \"STAFF\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update User Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/users/:id/status",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                ":id",
+                "status"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "{{tenantCode}}",
+                  "description": "Optional tenant scope",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{userId}}",
+                  "description": "User UUID"
+                }
+              ]
+            },
+            "description": "Enables (`true`) or disables (`false`) a user account.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reset User Password",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/users/:id/password",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                ":id",
+                "password"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "{{tenantCode}}",
+                  "description": "Optional tenant scope",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{userId}}",
+                  "description": "User UUID"
+                }
+              ]
+            },
+            "description": "Resets a user password (8-100 characters).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newPassword\": \"NewUserPassword@123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete User",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{authBaseUrl}}/api/v1/admin/users/:id",
+              "host": [
+                "{{authBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                ":id"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "{{tenantCode}}",
+                  "description": "Optional tenant scope",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{userId}}",
+                  "description": "User UUID"
+                }
+              ]
+            },
+            "description": "Soft-deletes a user account (`deleted = true`, `enabled = false`, sets `deletedAt`, and disables the user in Keycloak)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Actuator",
+      "description": "Direct Spring Boot Actuator endpoints on `auth-service` (`{{authServiceUrl}}`).",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{authServiceUrl}}/actuator/health",
+              "host": [
+                "{{authServiceUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": "Checks health status of `auth-service`.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{authServiceUrl}}/actuator/info",
+              "host": [
+                "{{authServiceUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "info"
+              ]
+            },
+            "description": "Returns application info for `auth-service`.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

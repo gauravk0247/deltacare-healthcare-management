@@ -1,0 +1,121 @@
+{
+  "info": {
+    "_postman_id": "5bc8db97-1944-496a-adc7-f5bc9badb880",
+    "name": "DeltaCare - partner-integration-service",
+    "description": "Standalone collection for `partner-integration-service` (port `8086`, gateway `8082`).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "partnerBaseUrl",
+      "value": "http://localhost:8086",
+      "type": "string"
+    },
+    {
+      "key": "partnerServiceUrl",
+      "value": "http://localhost:8086",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Integrations",
+      "description": "Partner integration registry endpoints (`/api/v1/integrations`).",
+      "item": [
+        {
+          "name": "List Registered Partner Providers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Correlation-ID",
+                "value": "{{$guid}}",
+                "description": "Optional distributed trace ID. gateway-service auto-generates one if omitted.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{partnerBaseUrl}}/api/v1/integrations/providers",
+              "host": [
+                "{{partnerBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "integrations",
+                "providers"
+              ]
+            },
+            "description": "Returns metadata (`providerKey`, `displayName`, `category`, `enabled`) for all registered partner integrations."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Actuator",
+      "description": "Direct Spring Boot Actuator endpoints on `partner-integration-service` (`{{partnerServiceUrl}}`).",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{partnerServiceUrl}}/actuator/health",
+              "host": [
+                "{{partnerServiceUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": "Checks health status of `partner-integration-service`.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{partnerServiceUrl}}/actuator/info",
+              "host": [
+                "{{partnerServiceUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "info"
+              ]
+            },
+            "description": "Returns application info for `partner-integration-service`.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
