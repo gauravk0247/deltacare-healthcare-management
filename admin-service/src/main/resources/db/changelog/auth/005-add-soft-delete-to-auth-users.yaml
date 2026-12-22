@@ -1,0 +1,30 @@
+databaseChangeLog:
+  - changeSet:
+      id: auth-005-add-soft-delete-to-auth-users
+      author: deltacare
+      comment: Add soft-delete flag and timestamp to auth_users so deleted records are preserved
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: auth_users
+                columnName: deleted
+      changes:
+        - addColumn:
+            tableName: auth_users
+            columns:
+              - column:
+                  name: deleted
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deleted_at
+                  type: TIMESTAMP WITH TIME ZONE
+        - createIndex:
+            indexName: idx_auth_users_deleted
+            tableName: auth_users
+            columns:
+              - column:
+                  name: deleted

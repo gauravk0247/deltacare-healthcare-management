@@ -61,9 +61,10 @@ public class AdminUserController {
 		@RequestParam(required = false) Role role,
 		@RequestParam(required = false) Boolean enabled,
 		@RequestParam(required = false) String search,
+		@RequestParam(defaultValue = "false") boolean includeDeleted,
 		Authentication authentication
 	) {
-		List<UserResponse> users = adminManagementService.listUsers(tenantId, role, enabled, search, authentication);
+		List<UserResponse> users = adminManagementService.listUsers(tenantId, role, enabled, search, includeDeleted, authentication);
 		return ResponseEntity.ok(ApiResponse.ok("Users fetched", users));
 	}
 

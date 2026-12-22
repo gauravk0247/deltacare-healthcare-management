@@ -17,6 +17,8 @@ public record UserResponse(
 	String fullName,
 	Role role,
 	boolean enabled,
+	boolean deleted,
+	Instant deletedAt,
 	UUID createdBy,
 	Instant createdAt,
 	Instant updatedAt

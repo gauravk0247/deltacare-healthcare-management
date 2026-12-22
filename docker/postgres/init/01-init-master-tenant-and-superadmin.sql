@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS public.auth_users (
     full_name        VARCHAR(150) NOT NULL,
     role             VARCHAR(30)  NOT NULL,
     enabled          BOOLEAN      NOT NULL DEFAULT TRUE,
+    deleted          BOOLEAN      NOT NULL DEFAULT FALSE,
+    deleted_at       TIMESTAMPTZ,
     created_by       UUID,
     created_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
@@ -50,6 +52,7 @@ CREATE INDEX IF NOT EXISTS idx_auth_users_tenant   ON public.auth_users (tenant_
 CREATE INDEX IF NOT EXISTS idx_auth_users_username ON public.auth_users (username);
 CREATE INDEX IF NOT EXISTS idx_auth_users_email    ON public.auth_users (email);
 CREATE INDEX IF NOT EXISTS idx_auth_users_role     ON public.auth_users (role);
+CREATE INDEX IF NOT EXISTS idx_auth_users_deleted  ON public.auth_users (deleted);
 
 -- Master tenant entry (public schema, used for platform / SUPER_ADMIN operations)
 INSERT INTO public.tenants (

@@ -31,6 +31,15 @@ public interface AdminManagementService {
 
 	List<UserResponse> listUsers(String tenantId, Role role, Boolean enabled, String search, Authentication actor);
 
+	List<UserResponse> listUsers(
+		String tenantId,
+		Role role,
+		Boolean enabled,
+		String search,
+		boolean includeDeleted,
+		Authentication actor
+	);
+
 	UserResponse getUserById(UUID id, String tenantId, Authentication actor);
 
 	UserResponse updateUser(UUID id, UpdateUserRequest request, String tenantId, Authentication actor);
@@ -53,6 +62,20 @@ public interface AdminManagementService {
 		String search,
 		boolean includeSuperAdmin,
 		Boolean allTenants,
+		int page,
+		int size,
+		String sortBy,
+		String sortDir,
+		Authentication actor
+	);
+
+	PageResponse<UserResponse> listAdmins(
+		String tenantId,
+		Boolean enabled,
+		String search,
+		boolean includeSuperAdmin,
+		Boolean allTenants,
+		boolean includeDeleted,
 		int page,
 		int size,
 		String sortBy,

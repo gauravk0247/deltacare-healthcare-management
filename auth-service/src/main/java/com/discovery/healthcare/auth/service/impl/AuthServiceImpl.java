@@ -50,7 +50,7 @@ public class AuthServiceImpl implements AuthService {
 		return tenantTx.read(targetTenant, () -> {
 			String identifier = request.usernameOrEmail().trim();
 			UserAccount account = userAccountRepository
-				.findByUsernameIgnoreCaseOrEmailIgnoreCase(identifier, identifier)
+				.findActiveByUsernameOrEmail(identifier, identifier)
 				.orElseThrow(() -> new UnauthorizedException("Invalid username/email or password"));
 
 			if (!account.isEnabled()) {
@@ -87,7 +87,7 @@ public class AuthServiceImpl implements AuthService {
 		verifyTenantActive(targetTenant);
 
 		return tenantTx.read(targetTenant, () -> {
-			UserAccount account = userAccountRepository.findByUsernameIgnoreCase(username)
+			UserAccount account = userAccountRepository.findByUsernameIgnoreCaseAndDeletedFalse(username)
 				.orElseThrow(() -> new ResourceNotFoundException("User account not found: " + username));
 
 			if (!account.isEnabled()) {
@@ -106,7 +106,7 @@ public class AuthServiceImpl implements AuthService {
 	@Override
 	@Transactional(readOnly = true)
 	public UserResponse getCurrentUser(String username) {
-		UserAccount account = userAccountRepository.findByUsernameIgnoreCase(username)
+		UserAccount account = userAccountRepository.findByUsernameIgnoreCaseAndDeletedFalse(username)
 			.orElseThrow(() -> new ResourceNotFoundException("User account not found: " + username));
 		return userMapper.toResponse(account);
 	}

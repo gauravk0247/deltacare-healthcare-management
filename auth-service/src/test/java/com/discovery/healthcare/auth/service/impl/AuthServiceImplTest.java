@@ -89,7 +89,7 @@ class AuthServiceImplTest {
 			.enabled(true)
 			.build();
 
-		when(userAccountRepository.findByUsernameIgnoreCaseOrEmailIgnoreCase("superadmin", "superadmin"))
+		when(userAccountRepository.findActiveByUsernameOrEmail("superadmin", "superadmin"))
 			.thenReturn(Optional.of(account));
 		when(passwordEncoder.matches("SuperAdmin@123", "hashed")).thenReturn(true);
 		when(keycloakIdentityService.login("superadmin", "SuperAdmin@123"))
@@ -126,7 +126,7 @@ class AuthServiceImplTest {
 			.username("admin_disabled")
 			.enabled(false)
 			.build();
-		when(userAccountRepository.findByUsernameIgnoreCaseOrEmailIgnoreCase("admin_disabled", "admin_disabled"))
+		when(userAccountRepository.findActiveByUsernameOrEmail("admin_disabled", "admin_disabled"))
 			.thenReturn(Optional.of(disabled));
 
 		assertThrows(
@@ -144,13 +144,24 @@ class AuthServiceImplTest {
 			.passwordHash("hashed")
 			.enabled(true)
 			.build();
-		when(userAccountRepository.findByUsernameIgnoreCaseOrEmailIgnoreCase("superadmin", "superadmin"))
+		when(userAccountRepository.findActiveByUsernameOrEmail("superadmin", "superadmin"))
 			.thenReturn(Optional.of(account));
 		when(passwordEncoder.matches("wrong", "hashed")).thenReturn(false);
 
 		assertThrows(
 			UnauthorizedException.class,
 			() -> authService.login(new LoginRequest("superadmin", "wrong"))
+		);
+	}
+
+	@Test
+	void login_rejectsSoftDeletedUser() {
+		when(userAccountRepository.findActiveByUsernameOrEmail("deleted_user", "deleted_user"))
+			.thenReturn(Optional.empty());
+
+		assertThrows(
+			UnauthorizedException.class,
+			() -> authService.login(new LoginRequest("deleted_user", "anything"))
 		);
 	}
 }

@@ -290,13 +290,39 @@ class AdminApiIntegrationTest {
 				.with(jwtFor("superadmin", TenantContext.PLATFORM_TENANT_ID, Role.SUPER_ADMIN)))
 			.andExpect(status().isForbidden());
 
-		// DELETE created admin
+		// DELETE created admin (soft delete)
 		mockMvc.perform(delete("/api/v1/admin/admins/{id}", createdId)
 				.with(jwtFor("superadmin", TenantContext.PLATFORM_TENANT_ID, Role.SUPER_ADMIN)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.success").value(true));
 
+		// Soft-deleted admin is hidden from default GET and list endpoints
 		mockMvc.perform(get("/api/v1/admin/admins/{id}", createdId)
+				.with(jwtFor("superadmin", TenantContext.PLATFORM_TENANT_ID, Role.SUPER_ADMIN)))
+			.andExpect(status().isNotFound());
+
+		// Record remains in database with deleted=true, enabled=false, deletedAt set
+		TenantContext.runInTenant(TenantContext.PLATFORM_TENANT_ID, () -> {
+			UserAccount softDeleted = userAccountRepository.findById(createdId).orElseThrow();
+			assertThat(softDeleted.isDeleted()).isTrue();
+			assertThat(softDeleted.isEnabled()).isFalse();
+			assertThat(softDeleted.getDeletedAt()).isNotNull();
+		});
+
+		// Default list hides soft-deleted admin; includeDeleted=true returns it
+		mockMvc.perform(get("/api/v1/admin/admins")
+				.with(jwtFor("superadmin", TenantContext.PLATFORM_TENANT_ID, Role.SUPER_ADMIN)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.totalElements").value(5));
+
+		mockMvc.perform(get("/api/v1/admin/admins")
+				.with(jwtFor("superadmin", TenantContext.PLATFORM_TENANT_ID, Role.SUPER_ADMIN))
+				.param("includeDeleted", "true"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.totalElements").value(6));
+
+		// Deleting an already soft-deleted admin returns 404
+		mockMvc.perform(delete("/api/v1/admin/admins/{id}", createdId)
 				.with(jwtFor("superadmin", TenantContext.PLATFORM_TENANT_ID, Role.SUPER_ADMIN)))
 			.andExpect(status().isNotFound());
 	}
@@ -407,6 +433,20 @@ class AdminApiIntegrationTest {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data", hasSize(1)))
 			.andExpect(jsonPath("$.data[0].username").value("mayo_patient"));
+
+		// Verify mayoAdmin3 is still in DB as soft-deleted and visible with includeDeleted=true
+		mockMvc.perform(get("/api/v1/admin/users")
+				.with(jwtFor("superadmin", TenantContext.PLATFORM_TENANT_ID, Role.SUPER_ADMIN))
+				.param("tenantId", "mayo-clinic")
+				.param("includeDeleted", "true"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data", hasSize(4)));
+
+		mockMvc.perform(get("/api/v1/admin/users")
+				.with(jwtFor("superadmin", TenantContext.PLATFORM_TENANT_ID, Role.SUPER_ADMIN))
+				.param("tenantId", "mayo-clinic"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data", hasSize(3)));
 
 		// Update user profile + role
 		mockMvc.perform(patch("/api/v1/admin/users/{id}", mayoPatientId)

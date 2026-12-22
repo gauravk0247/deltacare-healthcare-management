@@ -31,6 +31,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -79,7 +80,7 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 
 		String actorTenant = isSuperAdmin ? TenantContext.PLATFORM_TENANT_ID : TenantContext.getTenantId();
 		UserAccount actorAccount = tenantTx.read(actorTenant, () ->
-			userAccountRepository.findByUsernameIgnoreCase(actor.getName())
+			userAccountRepository.findByUsernameIgnoreCaseAndDeletedFalse(actor.getName())
 				.orElseThrow(() -> new ResourceNotFoundException("Acting user not found: " + actor.getName()))
 		);
 
@@ -141,18 +142,32 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 
 	@Override
 	public List<UserResponse> listUsers(String tenantId, Role role, Boolean enabled, String search, Authentication actor) {
+		return listUsers(tenantId, role, enabled, search, false, actor);
+	}
+
+	@Override
+	public List<UserResponse> listUsers(
+		String tenantId,
+		Role role,
+		Boolean enabled,
+		String search,
+		boolean includeDeleted,
+		Authentication actor
+	) {
 		String targetTenant = resolveTargetTenant(tenantId, hasRole(actor, Role.SUPER_ADMIN));
 		String searchNormalized = (search != null && !search.isBlank()) ? search.trim().toLowerCase(Locale.ROOT) : null;
 
-		return tenantTx.read(targetTenant, () ->
-			userAccountRepository.findAllByOrderByCreatedAtDesc()
-				.stream()
+		return tenantTx.read(targetTenant, () -> {
+			List<UserAccount> accounts = includeDeleted
+				? userAccountRepository.findAllByOrderByCreatedAtDesc()
+				: userAccountRepository.findAllByDeletedFalseOrderByCreatedAtDesc();
+			return accounts.stream()
 				.filter(user -> role == null || user.getRole() == role)
 				.filter(user -> enabled == null || user.isEnabled() == enabled)
 				.filter(user -> searchNormalized == null || matchesSearch(user, searchNormalized))
 				.map(userMapper::toResponse)
-				.toList()
-		);
+				.toList();
+		});
 	}
 
 	@Override
@@ -160,7 +175,7 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 		boolean isSuperAdmin = hasRole(actor, Role.SUPER_ADMIN);
 		String targetTenant = resolveTargetTenantForLookup(id, tenantId, isSuperAdmin, "User not found: " + id);
 		return tenantTx.read(targetTenant, () -> {
-			UserAccount account = userAccountRepository.findById(id)
+			UserAccount account = userAccountRepository.findByIdAndDeletedFalse(id)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found: " + id));
 			return userMapper.toResponse(account);
 		});
@@ -187,7 +202,7 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 		boolean isSuperAdmin = hasRole(actor, Role.SUPER_ADMIN);
 		String targetTenant = resolveTargetTenantForLookup(id, tenantId, isSuperAdmin, "User not found: " + id);
 		return tenantTx.write(targetTenant, () -> {
-			UserAccount target = userAccountRepository.findById(id)
+			UserAccount target = userAccountRepository.findByIdAndDeletedFalse(id)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found: " + id));
 
 			validateMutableTarget(target, actor, request.enabled(), false);
@@ -241,6 +256,36 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 		String sortDir,
 		Authentication actor
 	) {
+		return listAdmins(
+			tenantId,
+			enabled,
+			search,
+			includeSuperAdmin,
+			allTenants,
+			false,
+			page,
+			size,
+			sortBy,
+			sortDir,
+			actor
+		);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public PageResponse<UserResponse> listAdmins(
+		String tenantId,
+		Boolean enabled,
+		String search,
+		boolean includeSuperAdmin,
+		Boolean allTenants,
+		boolean includeDeleted,
+		int page,
+		int size,
+		String sortBy,
+		String sortDir,
+		Authentication actor
+	) {
 		boolean isSuperAdmin = hasRole(actor, Role.SUPER_ADMIN);
 		if (!isSuperAdmin && Boolean.TRUE.equals(allTenants)) {
 			throw new ForbiddenOperationException("Organization admin cannot query admins across all tenants");
@@ -261,6 +306,7 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 			roles,
 			enabled,
 			search,
+			includeDeleted,
 			page,
 			size,
 			sortBy,
@@ -278,7 +324,7 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 		boolean isSuperAdmin = hasRole(actor, Role.SUPER_ADMIN);
 		String targetTenant = resolveTargetTenantForLookup(id, tenantId, isSuperAdmin, "Admin not found: " + id);
 		return tenantTx.read(targetTenant, () -> {
-			UserAccount account = userAccountRepository.findByIdAndRoleIn(id, ADMIN_READ_ROLES)
+			UserAccount account = userAccountRepository.findByIdAndRoleInAndDeletedFalse(id, ADMIN_READ_ROLES)
 				.orElseThrow(() -> new ResourceNotFoundException("Admin not found: " + id));
 			return userMapper.toResponse(account);
 		});
@@ -301,7 +347,7 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 		boolean isSuperAdmin = hasRole(actor, Role.SUPER_ADMIN);
 		String targetTenant = resolveTargetTenantForLookup(id, tenantId, isSuperAdmin, "Admin not found: " + id);
 		return tenantTx.write(targetTenant, () -> {
-			UserAccount target = userAccountRepository.findById(id)
+			UserAccount target = userAccountRepository.findByIdAndDeletedFalse(id)
 				.orElseThrow(() -> new ResourceNotFoundException("Admin not found: " + id));
 
 			validateAdminEndpointTarget(target, id);
@@ -341,7 +387,7 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 		String targetTenant = resolveTargetTenantForLookup(id, tenantId, isSuperAdmin, notFoundMsg);
 
 		return tenantTx.write(targetTenant, () -> {
-			UserAccount target = userAccountRepository.findById(id)
+			UserAccount target = userAccountRepository.findByIdAndDeletedFalse(id)
 				.orElseThrow(() -> new ResourceNotFoundException(notFoundMsg));
 
 			if (adminOnly) {
@@ -414,7 +460,7 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 		String targetTenant = resolveTargetTenantForLookup(id, tenantId, isSuperAdmin, notFoundMsg);
 
 		tenantTx.writeVoid(targetTenant, () -> {
-			UserAccount target = userAccountRepository.findById(id)
+			UserAccount target = userAccountRepository.findByIdAndDeletedFalse(id)
 				.orElseThrow(() -> new ResourceNotFoundException(notFoundMsg));
 
 			if (adminOnly) {
@@ -438,7 +484,7 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 		String targetTenant = resolveTargetTenantForLookup(id, tenantId, isSuperAdmin, notFoundMsg);
 
 		tenantTx.writeVoid(targetTenant, () -> {
-			UserAccount target = userAccountRepository.findById(id)
+			UserAccount target = userAccountRepository.findByIdAndDeletedFalse(id)
 				.orElseThrow(() -> new ResourceNotFoundException(notFoundMsg));
 
 			if (adminOnly) {
@@ -447,9 +493,12 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 			validateMutableTarget(target, actor, null, true);
 
 			if (keycloakProperties.enabled()) {
-				keycloakIdentityService.deleteUser(target.getKeycloakUserId());
+				keycloakIdentityService.updateUserEnabled(target.getKeycloakUserId(), false);
 			}
-			userAccountRepository.delete(target);
+			target.setDeleted(true);
+			target.setEnabled(false);
+			target.setDeletedAt(Instant.now());
+			userAccountRepository.save(target);
 		});
 	}
 

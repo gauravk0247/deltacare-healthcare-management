@@ -44,8 +44,10 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
@@ -135,7 +137,7 @@ class AdminManagementServiceImplTest {
 		);
 
 		when(tenantRepository.findByTenantCodeIgnoreCase("mayo-clinic")).thenReturn(Optional.of(tenant));
-		when(userAccountRepository.findByUsernameIgnoreCase("superadmin")).thenReturn(Optional.of(actor));
+		when(userAccountRepository.findByUsernameIgnoreCaseAndDeletedFalse("superadmin")).thenReturn(Optional.of(actor));
 		when(userAccountRepository.existsByUsernameIgnoreCase("dr_smith")).thenReturn(false);
 		when(userAccountRepository.existsByEmailIgnoreCase("dr.smith@mayo.org")).thenReturn(false);
 		when(keycloakIdentityService.createUser(
@@ -184,7 +186,7 @@ class AdminManagementServiceImplTest {
 			.username("superadmin")
 			.role(Role.SUPER_ADMIN)
 			.build();
-		when(userAccountRepository.findByUsernameIgnoreCase("superadmin")).thenReturn(Optional.of(actor));
+		when(userAccountRepository.findByUsernameIgnoreCaseAndDeletedFalse("superadmin")).thenReturn(Optional.of(actor));
 		when(userAccountRepository.existsByUsernameIgnoreCase("ops_admin")).thenReturn(false);
 		when(userAccountRepository.existsByEmailIgnoreCase("ops@deltacare.com")).thenReturn(false);
 		when(passwordEncoder.encode("StrongPass@123")).thenReturn("hashed");
@@ -253,7 +255,7 @@ class AdminManagementServiceImplTest {
 			"Admin Two"
 		);
 
-		when(userAccountRepository.findByUsernameIgnoreCase("superadmin")).thenReturn(Optional.of(actor));
+		when(userAccountRepository.findByUsernameIgnoreCaseAndDeletedFalse("superadmin")).thenReturn(Optional.of(actor));
 		when(userAccountRepository.existsByUsernameIgnoreCase("admin_two")).thenReturn(false);
 		when(userAccountRepository.existsByEmailIgnoreCase("admin.two@deltacare.com")).thenReturn(false);
 		when(keycloakIdentityService.createUser(
@@ -280,7 +282,7 @@ class AdminManagementServiceImplTest {
 			"StrongPass@123",
 			"Other"
 		);
-		when(userAccountRepository.findByUsernameIgnoreCase("superadmin")).thenReturn(Optional.of(actor));
+		when(userAccountRepository.findByUsernameIgnoreCaseAndDeletedFalse("superadmin")).thenReturn(Optional.of(actor));
 		when(userAccountRepository.existsByUsernameIgnoreCase("superadmin")).thenReturn(true);
 
 		assertThrows(DuplicateResourceException.class, () -> service.createUser(request, superAdminAuth));
@@ -305,7 +307,7 @@ class AdminManagementServiceImplTest {
 			.build();
 
 		when(adminQueryRepository.searchUsers(
-			eq("mayo-clinic"), eq(Set.of(Role.ADMIN)), eq(null), eq(null), eq(0), eq(20), eq("createdAt"), eq("desc")
+			eq("mayo-clinic"), eq(Set.of(Role.ADMIN)), eq(null), eq(null), eq(false), eq(0), eq(20), eq("createdAt"), eq("desc")
 		)).thenReturn(PageResponse.of(List.of(otherAdmin), 0, 20, 1));
 
 		PageResponse<UserResponse> page = service.listAdmins(
@@ -335,7 +337,7 @@ class AdminManagementServiceImplTest {
 			.build();
 
 		when(adminQueryRepository.findByIdCrossTenant(adminId)).thenReturn(Optional.of(target));
-		when(userAccountRepository.findById(adminId)).thenReturn(Optional.of(target));
+		when(userAccountRepository.findByIdAndDeletedFalse(adminId)).thenReturn(Optional.of(target));
 		when(userAccountRepository.existsByEmailIgnoreCaseAndIdNot("new@deltacare.com", adminId)).thenReturn(false);
 		when(userAccountRepository.save(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -362,7 +364,7 @@ class AdminManagementServiceImplTest {
 			.role(Role.PATIENT)
 			.build();
 		when(adminQueryRepository.findByIdCrossTenant(patientId)).thenReturn(Optional.of(patient));
-		when(userAccountRepository.findById(patientId)).thenReturn(Optional.of(patient));
+		when(userAccountRepository.findByIdAndDeletedFalse(patientId)).thenReturn(Optional.of(patient));
 
 		assertThrows(
 			ResourceNotFoundException.class,
@@ -385,7 +387,7 @@ class AdminManagementServiceImplTest {
 			.build();
 
 		when(adminQueryRepository.findByIdCrossTenant(userId)).thenReturn(Optional.of(user));
-		when(userAccountRepository.findById(userId)).thenReturn(Optional.of(user));
+		when(userAccountRepository.findByIdAndDeletedFalse(userId)).thenReturn(Optional.of(user));
 		when(userAccountRepository.save(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
 
 		assertThrows(
@@ -420,7 +422,7 @@ class AdminManagementServiceImplTest {
 			.enabled(true)
 			.build();
 		when(adminQueryRepository.findByIdCrossTenant(adminId)).thenReturn(Optional.of(admin));
-		when(userAccountRepository.findById(adminId)).thenReturn(Optional.of(admin));
+		when(userAccountRepository.findByIdAndDeletedFalse(adminId)).thenReturn(Optional.of(admin));
 		when(passwordEncoder.encode("NewStrong@999")).thenReturn("new-hash");
 
 		service.resetAdminPassword(adminId, new ResetPasswordRequest("NewStrong@999"), null, superAdminAuth);
@@ -435,7 +437,7 @@ class AdminManagementServiceImplTest {
 			.role(Role.SUPER_ADMIN)
 			.build();
 		when(adminQueryRepository.findByIdCrossTenant(superId)).thenReturn(Optional.of(superAdmin));
-		when(userAccountRepository.findById(superId)).thenReturn(Optional.of(superAdmin));
+		when(userAccountRepository.findByIdAndDeletedFalse(superId)).thenReturn(Optional.of(superAdmin));
 
 		assertThrows(
 			ForbiddenOperationException.class,
@@ -454,7 +456,7 @@ class AdminManagementServiceImplTest {
 			.enabled(true)
 			.build();
 		when(adminQueryRepository.findByIdCrossTenant(superAdminId)).thenReturn(Optional.of(superAdmin));
-		when(userAccountRepository.findById(superAdminId)).thenReturn(Optional.of(superAdmin));
+		when(userAccountRepository.findByIdAndDeletedFalse(superAdminId)).thenReturn(Optional.of(superAdmin));
 
 		assertThrows(
 			ForbiddenOperationException.class,
@@ -472,11 +474,39 @@ class AdminManagementServiceImplTest {
 			.role(Role.SUPER_ADMIN)
 			.build();
 		when(adminQueryRepository.findByIdCrossTenant(superAdminId)).thenReturn(Optional.of(superAdmin));
-		when(userAccountRepository.findById(superAdminId)).thenReturn(Optional.of(superAdmin));
+		when(userAccountRepository.findByIdAndDeletedFalse(superAdminId)).thenReturn(Optional.of(superAdmin));
 
 		assertThrows(
 			ForbiddenOperationException.class,
 			() -> service.deleteUser(superAdminId, null, superAdminAuth)
 		);
+	}
+
+	@Test
+	void deleteUser_softDeletesRecordAndDisablesKeycloakUser() {
+		UUID userId = UUID.randomUUID();
+		UserAccount user = UserAccount.builder()
+			.id(userId)
+			.tenantId("mayo-clinic")
+			.keycloakUserId("kc-user-del")
+			.username("temp_user")
+			.email("temp@mayo.org")
+			.role(Role.STAFF)
+			.enabled(true)
+			.deleted(false)
+			.build();
+		when(adminQueryRepository.findByIdCrossTenant(userId)).thenReturn(Optional.of(user));
+		when(userAccountRepository.findByIdAndDeletedFalse(userId)).thenReturn(Optional.of(user));
+		when(userAccountRepository.save(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
+
+		service.deleteUser(userId, null, superAdminAuth);
+
+		assertTrue(user.isDeleted());
+		assertFalse(user.isEnabled());
+		assertNotNull(user.getDeletedAt());
+		verify(userAccountRepository).save(user);
+		verify(userAccountRepository, never()).delete(any());
+		verify(keycloakIdentityService).updateUserEnabled("kc-user-del", false);
+		verify(keycloakIdentityService, never()).deleteUser(any());
 	}
 }

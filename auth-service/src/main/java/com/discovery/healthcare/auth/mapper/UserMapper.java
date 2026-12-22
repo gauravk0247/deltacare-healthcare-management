@@ -20,6 +20,8 @@ public class UserMapper {
 			account.getFullName(),
 			account.getRole(),
 			account.isEnabled(),
+			account.isDeleted(),
+			account.getDeletedAt(),
 			account.getCreatedBy(),
 			account.getCreatedAt(),
 			account.getUpdatedAt()

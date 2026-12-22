@@ -37,7 +37,8 @@ import java.util.UUID;
 		@Index(name = "idx_auth_users_tenant", columnList = "tenant_id"),
 		@Index(name = "idx_auth_users_username", columnList = "username"),
 		@Index(name = "idx_auth_users_email", columnList = "email"),
-		@Index(name = "idx_auth_users_role", columnList = "role")
+		@Index(name = "idx_auth_users_role", columnList = "role"),
+		@Index(name = "idx_auth_users_deleted", columnList = "deleted")
 	}
 )
 @Getter
@@ -77,6 +78,13 @@ public class UserAccount {
 	@Column(nullable = false)
 	@Builder.Default
 	private boolean enabled = true;
+
+	@Column(nullable = false)
+	@Builder.Default
+	private boolean deleted = false;
+
+	@Column(name = "deleted_at")
+	private Instant deletedAt;
 
 	@Column(name = "created_by")
 	private UUID createdBy;

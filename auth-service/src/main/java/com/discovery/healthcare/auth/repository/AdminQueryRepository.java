@@ -31,13 +31,14 @@ public class AdminQueryRepository {
 		"email", "email",
 		"fullname", "full_name",
 		"enabled", "enabled",
+		"deleted", "deleted",
+		"deletedat", "deleted_at",
 		"tenantid", "tenant_id"
 	);
 
 	@PersistenceContext
 	private EntityManager entityManager;
 
-	@SuppressWarnings("unchecked")
 	public PageResponse<UserAccount> searchUsers(
 		String tenantId,
 		Collection<Role> roles,
@@ -48,11 +49,30 @@ public class AdminQueryRepository {
 		String sortBy,
 		String sortDir
 	) {
+		return searchUsers(tenantId, roles, enabled, search, false, page, size, sortBy, sortDir);
+	}
+
+	@SuppressWarnings("unchecked")
+	public PageResponse<UserAccount> searchUsers(
+		String tenantId,
+		Collection<Role> roles,
+		Boolean enabled,
+		String search,
+		boolean includeDeleted,
+		int page,
+		int size,
+		String sortBy,
+		String sortDir
+	) {
 		int safePage = Math.max(page, 0);
 		int safeSize = Math.min(Math.max(size, 1), 100);
 
 		StringBuilder where = new StringBuilder(" WHERE 1=1 ");
 		Map<String, Object> params = new LinkedHashMap<>();
+
+		if (!includeDeleted) {
+			where.append(" AND deleted = false ");
+		}
 
 		if (tenantId != null && !tenantId.isBlank()) {
 			where.append(" AND LOWER(tenant_id) = LOWER(:tenantId) ");
@@ -99,7 +119,7 @@ public class AdminQueryRepository {
 	@SuppressWarnings("unchecked")
 	public Optional<UserAccount> findByIdCrossTenant(UUID id) {
 		Query query = entityManager.createNativeQuery(
-			"SELECT * FROM auth_users WHERE id = :id",
+			"SELECT * FROM auth_users WHERE id = :id AND deleted = false",
 			UserAccount.class
 		);
 		query.setParameter("id", id);
@@ -115,7 +135,7 @@ public class AdminQueryRepository {
 		String column = SORT_COLUMNS.get(key);
 		if (column == null) {
 			throw new IllegalArgumentException(
-				"Invalid sortBy field '" + sortBy + "'. Allowed values: createdAt, updatedAt, username, email, fullName, enabled, tenantId"
+				"Invalid sortBy field '" + sortBy + "'. Allowed values: createdAt, updatedAt, username, email, fullName, enabled, deleted, deletedAt, tenantId"
 			);
 		}
 		return column;
