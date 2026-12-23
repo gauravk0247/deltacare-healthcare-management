@@ -2,3 +2,6 @@ databaseChangeLog:
   - include:
       file: 001-create-admin-tables.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 002-create-whitelabel-and-portal-tables.yaml
+      relativeToChangelogFile: true

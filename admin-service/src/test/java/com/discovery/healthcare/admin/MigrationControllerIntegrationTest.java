@@ -2,23 +2,30 @@ package com.discovery.healthcare.admin;
 
 import com.discovery.healthcare.admin.config.LiquibaseMigrationProperties;
 import com.discovery.healthcare.admin.entity.MigrationStatus;
+import com.discovery.healthcare.admin.mapper.MigrationHistoryMapper;
 import com.discovery.healthcare.admin.repository.TenantMigrationHistoryRepository;
-import com.discovery.healthcare.admin.service.impl.LiquibaseMigrationServiceImpl;
 import com.discovery.healthcare.admin.repository.TenantRecordRepository;
+import com.discovery.healthcare.admin.service.impl.LiquibaseMigrationServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import javax.sql.DataSource;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -26,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(TestJwtDecoderConfig.class)
 class MigrationControllerIntegrationTest {
 
 	@Autowired
@@ -43,12 +51,28 @@ class MigrationControllerIntegrationTest {
 	@Autowired
 	private TenantMigrationHistoryRepository historyRepository;
 
+	@Autowired
+	private MigrationHistoryMapper migrationHistoryMapper;
+
 	private UUID activeTenantId;
 	private UUID inactiveTenantId;
+
+	private RequestPostProcessor superAdminJwt() {
+		return jwt()
+			.jwt(j -> j
+				.claim("preferred_username", "superadmin")
+				.claim("tenant_id", "PLATFORM")
+				.claim("realm_access", Map.of("roles", List.of("SUPER_ADMIN")))
+			)
+			.authorities(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"));
+	}
 
 	@BeforeEach
 	void setUp() {
 		historyRepository.deleteAll();
+		jdbcTemplate.update("DELETE FROM tenant_facilities");
+		jdbcTemplate.update("DELETE FROM tenant_portal_configs");
+		jdbcTemplate.update("DELETE FROM tenant_branding");
 		jdbcTemplate.update("DELETE FROM tenants");
 
 		activeTenantId = UUID.randomUUID();
@@ -93,7 +117,7 @@ class MigrationControllerIntegrationTest {
 
 	@Test
 	void applyAllRunsPlatformAndActiveTenantsAndRecordsHistory() throws Exception {
-		mockMvc.perform(post("/api/v1/admin/migrations/apply-all"))
+		mockMvc.perform(post("/api/v1/admin/migrations/apply-all").with(superAdminJwt()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.success").value(true))
 			.andExpect(jsonPath("$.data.strategy").value("DISCRIMINATOR"))
@@ -109,26 +133,28 @@ class MigrationControllerIntegrationTest {
 
 	@Test
 	void applyForSingleTenantValidatesTenantStateAndUuid() throws Exception {
-		mockMvc.perform(post("/api/v1/admin/migrations/tenants/{tenantId}/apply", activeTenantId))
+		mockMvc.perform(post("/api/v1/admin/migrations/tenants/{tenantId}/apply", activeTenantId).with(superAdminJwt()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.success").value(true))
 			.andExpect(jsonPath("$.data.tenantId").value(activeTenantId.toString()))
 			.andExpect(jsonPath("$.data.status").value("UP_TO_DATE"));
 
-		mockMvc.perform(post("/api/v1/admin/migrations/tenants/{tenantId}/apply", inactiveTenantId))
+		mockMvc.perform(post("/api/v1/admin/migrations/tenants/{tenantId}/apply", inactiveTenantId).with(superAdminJwt()))
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.success").value(false));
 
-		mockMvc.perform(post("/api/v1/admin/migrations/tenants/{tenantId}/apply", inactiveTenantId).param("force", "true"))
+		mockMvc.perform(post("/api/v1/admin/migrations/tenants/{tenantId}/apply", inactiveTenantId)
+				.param("force", "true")
+				.with(superAdminJwt()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.success").value(true))
 			.andExpect(jsonPath("$.data.tenantId").value(inactiveTenantId.toString()));
 
-		mockMvc.perform(post("/api/v1/admin/migrations/tenants/{tenantId}/apply", UUID.randomUUID()))
+		mockMvc.perform(post("/api/v1/admin/migrations/tenants/{tenantId}/apply", UUID.randomUUID()).with(superAdminJwt()))
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.success").value(false));
 
-		mockMvc.perform(post("/api/v1/admin/migrations/tenants/not-a-uuid/apply"))
+		mockMvc.perform(post("/api/v1/admin/migrations/tenants/not-a-uuid/apply").with(superAdminJwt()))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.success").value(false));
 	}
@@ -143,7 +169,7 @@ class MigrationControllerIntegrationTest {
 			"tenant_"
 		);
 		LiquibaseMigrationServiceImpl schemaService = new LiquibaseMigrationServiceImpl(
-			dataSource, schemaProps, tenantRecordRepository, historyRepository
+			dataSource, schemaProps, tenantRecordRepository, historyRepository, migrationHistoryMapper
 		);
 
 		var result = schemaService.applyForTenant(activeTenantId, false);
@@ -170,15 +196,15 @@ class MigrationControllerIntegrationTest {
 
 	@Test
 	void historyEndpointsReturnFilteredAndPaginatedRecords() throws Exception {
-		mockMvc.perform(post("/api/v1/admin/migrations/apply-all"))
+		mockMvc.perform(post("/api/v1/admin/migrations/apply-all").with(superAdminJwt()))
 			.andExpect(status().isOk());
 
-		mockMvc.perform(get("/api/v1/admin/migrations/history"))
+		mockMvc.perform(get("/api/v1/admin/migrations/history").with(superAdminJwt()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.success").value(true))
 			.andExpect(jsonPath("$.data.totalElements").value(2));
 
-		mockMvc.perform(get("/api/v1/admin/migrations/tenants/{tenantId}/history", activeTenantId))
+		mockMvc.perform(get("/api/v1/admin/migrations/tenants/{tenantId}/history", activeTenantId).with(superAdminJwt()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.success").value(true))
 			.andExpect(jsonPath("$.data.totalElements").value(1))
@@ -187,17 +213,18 @@ class MigrationControllerIntegrationTest {
 		mockMvc.perform(get("/api/v1/admin/migrations/history")
 				.param("status", "UP_TO_DATE")
 				.param("page", "0")
-				.param("size", "1"))
+				.param("size", "1")
+				.with(superAdminJwt()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.content.length()").value(1))
 			.andExpect(jsonPath("$.data.totalElements").value(2));
 
 		UUID existingHistoryId = historyRepository.findAll().getFirst().getId();
-		mockMvc.perform(get("/api/v1/admin/migrations/history/{id}", existingHistoryId))
+		mockMvc.perform(get("/api/v1/admin/migrations/history/{id}", existingHistoryId).with(superAdminJwt()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.id").value(existingHistoryId.toString()));
 
-		mockMvc.perform(get("/api/v1/admin/migrations/history/{id}", UUID.randomUUID()))
+		mockMvc.perform(get("/api/v1/admin/migrations/history/{id}", UUID.randomUUID()).with(superAdminJwt()))
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.success").value(false));
 	}
@@ -241,7 +268,7 @@ class MigrationControllerIntegrationTest {
 			"tenant_"
 		);
 		LiquibaseMigrationServiceImpl schemaService = new LiquibaseMigrationServiceImpl(
-			dataSource, schemaProps, tenantRecordRepository, historyRepository
+			dataSource, schemaProps, tenantRecordRepository, historyRepository, migrationHistoryMapper
 		);
 
 		try {
