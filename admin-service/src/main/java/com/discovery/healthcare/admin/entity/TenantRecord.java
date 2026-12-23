@@ -32,9 +32,30 @@ public class TenantRecord {
 	@Column(name = "organization_name", nullable = false, length = 200)
 	private String organizationName;
 
+	@Column(name = "domain", nullable = false, length = 150)
+	private String domain;
+
+	@Column(name = "npi_number", length = 10)
+	private String npiNumber;
+
+	@Column(name = "state_code", length = 2)
+	private String stateCode;
+
+	@Column(name = "contact_email", nullable = false, length = 150)
+	private String contactEmail;
+
+	@Column(name = "keycloak_org_id", length = 64)
+	private String keycloakOrgId;
+
+	@Column(name = "keycloak_realm", length = 100)
+	private String keycloakRealm;
+
 	@Column(nullable = false)
 	private boolean active;
 
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt;
+
+	@Column(name = "updated_at", nullable = false)
+	private Instant updatedAt;
 }

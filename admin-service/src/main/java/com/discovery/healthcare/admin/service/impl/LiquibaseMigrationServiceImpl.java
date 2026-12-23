@@ -12,6 +12,7 @@ import com.discovery.healthcare.admin.entity.TenantRecord;
 import com.discovery.healthcare.admin.exception.MigrationConflictException;
 import com.discovery.healthcare.admin.exception.MigrationExecutionException;
 import com.discovery.healthcare.admin.exception.ResourceNotFoundException;
+import com.discovery.healthcare.admin.mapper.MigrationHistoryMapper;
 import com.discovery.healthcare.admin.repository.TenantMigrationHistoryRepository;
 import com.discovery.healthcare.admin.repository.TenantRecordRepository;
 import com.discovery.healthcare.admin.service.LiquibaseMigrationService;
@@ -63,6 +64,7 @@ public class LiquibaseMigrationServiceImpl implements LiquibaseMigrationService 
 	private final LiquibaseMigrationProperties properties;
 	private final TenantRecordRepository tenantRecordRepository;
 	private final TenantMigrationHistoryRepository migrationHistoryRepository;
+	private final MigrationHistoryMapper migrationHistoryMapper;
 
 	private final ReentrantLock migrationLock = new ReentrantLock();
 
@@ -180,7 +182,7 @@ public class LiquibaseMigrationServiceImpl implements LiquibaseMigrationService 
 			historyPage = migrationHistoryRepository.findAllByOrderByExecutedAtDesc(pageable);
 		}
 
-		return PageResponse.from(historyPage.map(MigrationHistoryResponse::from));
+		return PageResponse.from(historyPage.map(migrationHistoryMapper::toDto));
 	}
 
 	@Override
@@ -188,7 +190,7 @@ public class LiquibaseMigrationServiceImpl implements LiquibaseMigrationService 
 	public MigrationHistoryResponse getHistoryById(UUID id) {
 		TenantMigrationHistory history = migrationHistoryRepository.findById(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Migration history record not found for id: " + id));
-		return MigrationHistoryResponse.from(history);
+		return migrationHistoryMapper.toDto(history);
 	}
 
 	private TenantMigrationResponse runForTenantRecord(TenantRecord tenant, String tenantChangelogPath) {

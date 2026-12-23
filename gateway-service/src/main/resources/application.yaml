@@ -16,7 +16,7 @@ spring:
             - id: admin-service
               uri: lb://admin-service
               predicates:
-                - Path=/api/v1/admin/migrations/**
+                - Path=/api/v1/admin/migrations/**,/api/v1/admin/branding/**,/api/v1/admin/tenants/**,/api/v1/admin/dashboard/**,/api/v1/public/branding/**
             - id: partner-integration-service
               uri: lb://partner-integration-service
               predicates:

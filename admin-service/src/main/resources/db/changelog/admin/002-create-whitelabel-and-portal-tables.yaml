@@ -1,0 +1,418 @@
+databaseChangeLog:
+  - changeSet:
+      id: admin-002-create-tenant-branding
+      author: deltacare
+      comment: White-label branding and company portal configuration per hospital tenant
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: tenant_branding
+      changes:
+        - createTable:
+            tableName: tenant_branding
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_tenant_branding
+                    nullable: false
+              - column:
+                  name: tenant_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uk_tb_tenant_id
+              - column:
+                  name: tenant_code
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uk_tb_tenant_code
+              - column:
+                  name: company_display_name
+                  type: VARCHAR(200)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: legal_name
+                  type: VARCHAR(250)
+              - column:
+                  name: tagline
+                  type: VARCHAR(255)
+              - column:
+                  name: logo_url
+                  type: VARCHAR(500)
+              - column:
+                  name: dark_logo_url
+                  type: VARCHAR(500)
+              - column:
+                  name: favicon_url
+                  type: VARCHAR(500)
+              - column:
+                  name: primary_color
+                  type: VARCHAR(20)
+              - column:
+                  name: secondary_color
+                  type: VARCHAR(20)
+              - column:
+                  name: accent_color
+                  type: VARCHAR(20)
+              - column:
+                  name: custom_domain
+                  type: VARCHAR(150)
+                  constraints:
+                    unique: true
+                    uniqueConstraintName: uk_tb_custom_domain
+              - column:
+                  name: admin_portal_url
+                  type: VARCHAR(300)
+              - column:
+                  name: provider_portal_url
+                  type: VARCHAR(300)
+              - column:
+                  name: patient_portal_url
+                  type: VARCHAR(300)
+              - column:
+                  name: support_email
+                  type: VARCHAR(150)
+              - column:
+                  name: support_phone
+                  type: VARCHAR(32)
+              - column:
+                  name: website_url
+                  type: VARCHAR(300)
+              - column:
+                  name: footer_text
+                  type: VARCHAR(500)
+              - column:
+                  name: default_timezone
+                  type: VARCHAR(64)
+                  defaultValue: UTC
+                  constraints:
+                    nullable: false
+              - column:
+                  name: default_locale
+                  type: VARCHAR(20)
+                  defaultValue: en-US
+                  constraints:
+                    nullable: false
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: tenant_branding
+            baseColumnNames: tenant_id
+            referencedTableName: tenants
+            referencedColumnNames: id
+            constraintName: fk_tb_tenant_id
+        - createIndex:
+            indexName: idx_tb_tenant_code
+            tableName: tenant_branding
+            columns:
+              - column:
+                  name: tenant_code
+        - createIndex:
+            indexName: idx_tb_custom_domain
+            tableName: tenant_branding
+            columns:
+              - column:
+                  name: custom_domain
+        - createIndex:
+            indexName: idx_tb_active
+            tableName: tenant_branding
+            columns:
+              - column:
+                  name: active
+
+  - changeSet:
+      id: admin-002-create-tenant-portal-configs
+      author: deltacare
+      comment: Per-tenant portal settings and feature toggles for ADMIN, PROVIDER, and PATIENT portals
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: tenant_portal_configs
+      changes:
+        - createTable:
+            tableName: tenant_portal_configs
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_tenant_portal_configs
+                    nullable: false
+              - column:
+                  name: tenant_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tenant_code
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: portal_type
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: enabled
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: portal_title
+                  type: VARCHAR(150)
+              - column:
+                  name: subdomain
+                  type: VARCHAR(100)
+              - column:
+                  name: portal_url
+                  type: VARCHAR(300)
+              - column:
+                  name: allow_self_registration
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: mfa_required
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: sso_enabled
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: session_timeout_minutes
+                  type: INTEGER
+                  defaultValueNumeric: 30
+                  constraints:
+                    nullable: false
+              - column:
+                  name: enabled_modules
+                  type: VARCHAR(1000)
+              - column:
+                  name: custom_css_url
+                  type: VARCHAR(500)
+              - column:
+                  name: welcome_message
+                  type: VARCHAR(500)
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: tenant_portal_configs
+            columnNames: tenant_id, portal_type
+            constraintName: uk_tpc_tenant_portal
+        - addForeignKeyConstraint:
+            baseTableName: tenant_portal_configs
+            baseColumnNames: tenant_id
+            referencedTableName: tenants
+            referencedColumnNames: id
+            constraintName: fk_tpc_tenant_id
+        - createIndex:
+            indexName: idx_tpc_tenant_id
+            tableName: tenant_portal_configs
+            columns:
+              - column:
+                  name: tenant_id
+        - createIndex:
+            indexName: idx_tpc_tenant_code
+            tableName: tenant_portal_configs
+            columns:
+              - column:
+                  name: tenant_code
+        - createIndex:
+            indexName: idx_tpc_portal_type
+            tableName: tenant_portal_configs
+            columns:
+              - column:
+                  name: portal_type
+        - createIndex:
+            indexName: idx_tpc_enabled
+            tableName: tenant_portal_configs
+            columns:
+              - column:
+                  name: enabled
+
+  - changeSet:
+      id: admin-002-create-tenant-facilities
+      author: deltacare
+      comment: Hospital branches, clinics, and care locations per tenant with soft-delete support
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: tenant_facilities
+      changes:
+        - createTable:
+            tableName: tenant_facilities
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_tenant_facilities
+                    nullable: false
+              - column:
+                  name: tenant_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tenant_code
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: facility_code
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: facility_name
+                  type: VARCHAR(200)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: facility_type
+                  type: VARCHAR(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: npi_number
+                  type: VARCHAR(10)
+              - column:
+                  name: phone
+                  type: VARCHAR(32)
+              - column:
+                  name: email
+                  type: VARCHAR(150)
+              - column:
+                  name: address_line1
+                  type: VARCHAR(200)
+              - column:
+                  name: address_line2
+                  type: VARCHAR(200)
+              - column:
+                  name: city
+                  type: VARCHAR(100)
+              - column:
+                  name: state_code
+                  type: VARCHAR(2)
+              - column:
+                  name: postal_code
+                  type: VARCHAR(20)
+              - column:
+                  name: country_code
+                  type: VARCHAR(2)
+                  defaultValue: US
+                  constraints:
+                    nullable: false
+              - column:
+                  name: timezone
+                  type: VARCHAR(64)
+                  defaultValue: America/New_York
+                  constraints:
+                    nullable: false
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deleted
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deleted_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: tenant_facilities
+            columnNames: tenant_id, facility_code
+            constraintName: uk_tf_tenant_facility_code
+        - addForeignKeyConstraint:
+            baseTableName: tenant_facilities
+            baseColumnNames: tenant_id
+            referencedTableName: tenants
+            referencedColumnNames: id
+            constraintName: fk_tf_tenant_id
+        - createIndex:
+            indexName: idx_tf_tenant_id
+            tableName: tenant_facilities
+            columns:
+              - column:
+                  name: tenant_id
+        - createIndex:
+            indexName: idx_tf_tenant_code
+            tableName: tenant_facilities
+            columns:
+              - column:
+                  name: tenant_code
+        - createIndex:
+            indexName: idx_tf_active
+            tableName: tenant_facilities
+            columns:
+              - column:
+                  name: active
+        - createIndex:
+            indexName: idx_tf_deleted
+            tableName: tenant_facilities
+            columns:
+              - column:
+                  name: deleted
+        - createIndex:
+            indexName: idx_tf_npi
+            tableName: tenant_facilities
+            columns:
+              - column:
+                  name: npi_number
