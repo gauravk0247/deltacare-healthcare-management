@@ -28,7 +28,7 @@ spring:
             - id: provider-service
               uri: lb://provider-service
               predicates:
-                - Path=/api/v1/providers/**
+                - Path=/api/v1/providers/**,/api/v1/public/providers/**
 
 eureka:
   client:

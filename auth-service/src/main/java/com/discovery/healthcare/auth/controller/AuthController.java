@@ -1,6 +1,7 @@
 package com.discovery.healthcare.auth.controller;
 
 import com.discovery.healthcare.auth.dto.request.LoginRequest;
+import com.discovery.healthcare.auth.dto.request.PatientRegistrationRequest;
 import com.discovery.healthcare.auth.dto.request.RefreshTokenRequest;
 import com.discovery.healthcare.auth.dto.response.ApiResponse;
 import com.discovery.healthcare.auth.dto.response.AuthTokenResponse;
@@ -8,6 +9,7 @@ import com.discovery.healthcare.auth.dto.response.UserResponse;
 import com.discovery.healthcare.auth.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +32,15 @@ public class AuthController {
 	public ResponseEntity<ApiResponse<AuthTokenResponse>> login(@Valid @RequestBody LoginRequest request) {
 		AuthTokenResponse tokens = authService.login(request);
 		return ResponseEntity.ok(ApiResponse.ok("Login successful", tokens));
+	}
+
+	@PostMapping("/register/patient")
+	public ResponseEntity<ApiResponse<UserResponse>> registerPatient(
+		@Valid @RequestBody PatientRegistrationRequest request
+	) {
+		UserResponse created = authService.registerPatient(request);
+		return ResponseEntity.status(HttpStatus.CREATED)
+			.body(ApiResponse.ok("Patient account registered successfully", created));
 	}
 
 	@PostMapping("/refresh")

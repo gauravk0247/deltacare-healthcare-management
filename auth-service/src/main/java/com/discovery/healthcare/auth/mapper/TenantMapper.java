@@ -1,5 +1,6 @@
 package com.discovery.healthcare.auth.mapper;
 
+import com.discovery.healthcare.auth.client.TenantBootstrapResult;
 import com.discovery.healthcare.auth.client.TenantSchemaProvisionResult;
 import com.discovery.healthcare.auth.dto.response.TenantResponse;
 import com.discovery.healthcare.auth.entity.Tenant;
@@ -12,10 +13,18 @@ import org.springframework.stereotype.Component;
 public class TenantMapper {
 
 	public TenantResponse toResponse(Tenant tenant) {
-		return toResponse(tenant, null);
+		return toResponse(tenant, null, null);
 	}
 
 	public TenantResponse toResponse(Tenant tenant, TenantSchemaProvisionResult schemaResult) {
+		return toResponse(tenant, schemaResult, null);
+	}
+
+	public TenantResponse toResponse(
+		Tenant tenant,
+		TenantSchemaProvisionResult schemaResult,
+		TenantBootstrapResult bootstrapResult
+	) {
 		return new TenantResponse(
 			tenant.getId(),
 			tenant.getTenantCode(),
@@ -30,7 +39,9 @@ public class TenantMapper {
 			tenant.getCreatedAt(),
 			tenant.getUpdatedAt(),
 			schemaResult != null ? schemaResult.targetSchema() : null,
-			schemaResult != null ? schemaResult.status() : null
+			schemaResult != null ? schemaResult.status() : null,
+			bootstrapResult != null ? (bootstrapResult.brandingCreated() || bootstrapResult.errorMessage() == null) : null,
+			bootstrapResult != null && bootstrapResult.portals() != null ? bootstrapResult.portals().size() : null
 		);
 	}
 }

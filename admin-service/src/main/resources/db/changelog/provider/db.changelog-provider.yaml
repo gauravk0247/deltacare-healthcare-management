@@ -2,3 +2,6 @@ databaseChangeLog:
   - include:
       file: 001-init-provider.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 002-create-provider-tables.yaml
+      relativeToChangelogFile: true

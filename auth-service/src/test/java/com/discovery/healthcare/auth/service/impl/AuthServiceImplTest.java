@@ -1,7 +1,14 @@
 package com.discovery.healthcare.auth.service.impl;
 
+import com.discovery.healthcare.auth.client.AdminBootstrapClient;
+import com.discovery.healthcare.auth.client.TenantBootstrapResult;
+import com.discovery.healthcare.auth.client.feign.AdminPublicBrandingFeignClient;
+import com.discovery.healthcare.auth.config.KeycloakProperties;
 import com.discovery.healthcare.auth.dto.request.LoginRequest;
+import com.discovery.healthcare.auth.dto.request.PatientRegistrationRequest;
 import com.discovery.healthcare.auth.dto.response.AuthTokenResponse;
+import com.discovery.healthcare.auth.dto.response.UserResponse;
+import com.discovery.healthcare.auth.entity.PortalType;
 import com.discovery.healthcare.auth.entity.Role;
 import com.discovery.healthcare.auth.entity.Tenant;
 import com.discovery.healthcare.auth.entity.UserAccount;
@@ -47,6 +54,9 @@ class AuthServiceImplTest {
 	private KeycloakIdentityService keycloakIdentityService;
 
 	@Mock
+	private AdminBootstrapClient adminBootstrapClient;
+
+	@Mock
 	private PasswordEncoder passwordEncoder;
 
 	@Mock
@@ -60,11 +70,17 @@ class AuthServiceImplTest {
 		PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
 		lenient().when(txManager.getTransaction(any())).thenReturn(mock(TransactionStatus.class));
 		TenantTransactionExecutor tenantTx = new TenantTransactionExecutor(txManager);
+		KeycloakProperties keycloakProperties = new KeycloakProperties(
+			false, "http://localhost:8090", "deltacare", "client", "secret",
+			"master", "admin-cli", "admin", "admin"
+		);
 		authService = new AuthServiceImpl(
 			userAccountRepository,
 			tenantRepository,
 			tenantTx,
 			keycloakIdentityService,
+			keycloakProperties,
+			adminBootstrapClient,
 			passwordEncoder,
 			jwtDecoder,
 			new UserMapper()
@@ -162,6 +178,97 @@ class AuthServiceImplTest {
 		assertThrows(
 			UnauthorizedException.class,
 			() -> authService.login(new LoginRequest("deleted_user", "anything"))
+		);
+	}
+
+	@Test
+	void login_resolvesTenantByWhiteLabelDomainAndEnforcesPortalRole() {
+		Tenant mayo = Tenant.builder()
+			.id(UUID.randomUUID())
+			.tenantCode("mayo-clinic")
+			.domain("mayo.org")
+			.active(true)
+			.build();
+		UserAccount patient = UserAccount.builder()
+			.id(UUID.randomUUID())
+			.tenantId("mayo-clinic")
+			.username("jane.patient")
+			.email("jane@example.com")
+			.passwordHash("hashed")
+			.fullName("Jane Patient")
+			.role(Role.PATIENT)
+			.enabled(true)
+			.build();
+
+		when(tenantRepository.findByDomainIgnoreCase("mayo.org")).thenReturn(Optional.of(mayo));
+		when(tenantRepository.findByTenantCodeIgnoreCase("mayo-clinic")).thenReturn(Optional.of(mayo));
+		when(adminBootstrapClient.resolvePortal(PortalType.PATIENT, "mayo-clinic")).thenReturn(Optional.empty());
+		when(adminBootstrapClient.resolvePortal(PortalType.ADMIN, "mayo-clinic")).thenReturn(Optional.empty());
+		when(userAccountRepository.findActiveByUsernameOrEmail("jane.patient", "jane.patient"))
+			.thenReturn(Optional.of(patient));
+		when(passwordEncoder.matches("Pass@1234", "hashed")).thenReturn(true);
+		when(keycloakIdentityService.login("jane.patient", "Pass@1234"))
+			.thenReturn(new KeycloakIdentityService.KeycloakTokenPayload("pat-jwt", "pat-ref", "Bearer", 3600, 1800));
+
+		AuthTokenResponse ok = authService.login(new LoginRequest(
+			"jane.patient", "Pass@1234", null, "mayo.org", PortalType.PATIENT
+		));
+		assertEquals(Role.PATIENT, ok.user().role());
+		assertEquals("mayo-clinic", ok.user().tenantId());
+
+		assertThrows(
+			ForbiddenOperationException.class,
+			() -> authService.login(new LoginRequest(
+				"jane.patient", "Pass@1234", null, "mayo.org", PortalType.ADMIN
+			))
+		);
+	}
+
+	@Test
+	void registerPatient_succeedsWhenPortalAllowsSelfRegistrationAndRejectsWhenDisabled() {
+		Tenant mayo = Tenant.builder()
+			.id(UUID.randomUUID())
+			.tenantCode("mayo-clinic")
+			.domain("mayo.org")
+			.active(true)
+			.build();
+		when(tenantRepository.findByDomainIgnoreCase("mayo.org")).thenReturn(Optional.of(mayo));
+		when(tenantRepository.findByTenantCodeIgnoreCase("mayo-clinic")).thenReturn(Optional.of(mayo));
+		when(userAccountRepository.existsByUsernameIgnoreCase("john.doe")).thenReturn(false);
+		when(userAccountRepository.existsByEmailIgnoreCase("john@example.com")).thenReturn(false);
+		when(passwordEncoder.encode("Secret@123")).thenReturn("bcrypt-hash");
+		when(userAccountRepository.save(any(UserAccount.class))).thenAnswer(inv -> {
+			UserAccount u = inv.getArgument(0);
+			u.setId(UUID.randomUUID());
+			return u;
+		});
+
+		when(adminBootstrapClient.resolvePortal(PortalType.PATIENT, "mayo-clinic")).thenReturn(Optional.of(
+			new AdminPublicBrandingFeignClient.PortalBrandingSnapshot(
+				"mayo-clinic", "PATIENT", true, "Mayo Clinic", "Mayo Patient Portal", "https://patient.mayo.org",
+				new TenantBootstrapResult.PortalSummary("PATIENT", true, true, "Mayo Patient Portal", "https://patient.mayo.org")
+			)
+		));
+
+		UserResponse created = authService.registerPatient(new PatientRegistrationRequest(
+			null, "mayo.org", "john.doe", "John@Example.com", "Secret@123", "John Doe"
+		));
+		assertEquals(Role.PATIENT, created.role());
+		assertEquals("mayo-clinic", created.tenantId());
+		assertEquals("john@example.com", created.email());
+
+		when(adminBootstrapClient.resolvePortal(PortalType.PATIENT, "mayo-clinic")).thenReturn(Optional.of(
+			new AdminPublicBrandingFeignClient.PortalBrandingSnapshot(
+				"mayo-clinic", "PATIENT", true, "Mayo Clinic", "Mayo Patient Portal", "https://patient.mayo.org",
+				new TenantBootstrapResult.PortalSummary("PATIENT", true, false, "Mayo Patient Portal", "https://patient.mayo.org")
+			)
+		));
+
+		assertThrows(
+			ForbiddenOperationException.class,
+			() -> authService.registerPatient(new PatientRegistrationRequest(
+				null, "mayo.org", "john.doe2", "john2@example.com", "Secret@123", "John Doe 2"
+			))
 		);
 	}
 }

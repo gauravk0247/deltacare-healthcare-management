@@ -2,6 +2,8 @@ package com.discovery.healthcare.admin.controller;
 
 import com.discovery.healthcare.admin.dto.response.ApiResponse;
 import com.discovery.healthcare.admin.dto.response.PublicBrandingResponse;
+import com.discovery.healthcare.admin.dto.response.PublicPortalBrandingResponse;
+import com.discovery.healthcare.admin.entity.PortalType;
 import com.discovery.healthcare.admin.service.TenantBrandingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -36,5 +38,15 @@ public class PublicBrandingController {
 	) {
 		PublicBrandingResponse response = brandingService.resolvePublicByTenantCode(tenantCode);
 		return ResponseEntity.ok(ApiResponse.ok("Branding resolved", response));
+	}
+
+	@GetMapping("/resolve-portal")
+	public ResponseEntity<ApiResponse<PublicPortalBrandingResponse>> resolvePortal(
+		@RequestParam PortalType portalType,
+		@RequestParam(required = false) String domain,
+		@RequestParam(required = false) String tenantCode
+	) {
+		PublicPortalBrandingResponse response = brandingService.resolvePublicPortal(portalType, domain, tenantCode);
+		return ResponseEntity.ok(ApiResponse.ok("Portal branding resolved", response));
 	}
 }

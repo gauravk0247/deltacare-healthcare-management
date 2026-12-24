@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: patient-service
+  datasource:
+    url: jdbc:h2:mem:patient_test_db;MODE=PostgreSQL;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+
+eureka:
+  client:
+    enabled: false
+
+app:
+  services:
+    admin-service-url: http://localhost:18085
+    auth-service-url: http://localhost:18081
+    provider-service-url: http://localhost:18083

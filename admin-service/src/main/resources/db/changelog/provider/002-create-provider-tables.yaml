@@ -1,0 +1,254 @@
+databaseChangeLog:
+  - changeSet:
+      id: provider-002-create-providers
+      author: deltacare
+      comment: Multi-tenant healthcare provider profiles linked to auth users and white-label portals
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: providers
+      changes:
+        - createTable:
+            tableName: providers
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_providers
+                    nullable: false
+              - column:
+                  name: tenant_id
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: auth_user_id
+                  type: UUID
+              - column:
+                  name: username
+                  type: VARCHAR(100)
+              - column:
+                  name: provider_code
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: npi_number
+                  type: VARCHAR(10)
+              - column:
+                  name: first_name
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_name
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: email
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: phone
+                  type: VARCHAR(32)
+              - column:
+                  name: provider_type
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: specialty
+                  type: VARCHAR(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: credentials
+                  type: VARCHAR(100)
+              - column:
+                  name: license_number
+                  type: VARCHAR(64)
+              - column:
+                  name: license_state
+                  type: VARCHAR(2)
+              - column:
+                  name: facility_id
+                  type: UUID
+              - column:
+                  name: department
+                  type: VARCHAR(120)
+              - column:
+                  name: bio
+                  type: VARCHAR(1000)
+              - column:
+                  name: consultation_fee
+                  type: DECIMAL(10, 2)
+              - column:
+                  name: accepting_new_patients
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: telehealth_enabled
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deleted
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deleted_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: providers
+            columnNames: tenant_id, provider_code
+            constraintName: uk_providers_tenant_code
+        - addUniqueConstraint:
+            tableName: providers
+            columnNames: tenant_id, email
+            constraintName: uk_providers_tenant_email
+        - createIndex:
+            indexName: idx_providers_tenant
+            tableName: providers
+            columns:
+              - column:
+                  name: tenant_id
+        - createIndex:
+            indexName: idx_providers_username
+            tableName: providers
+            columns:
+              - column:
+                  name: username
+        - createIndex:
+            indexName: idx_providers_specialty
+            tableName: providers
+            columns:
+              - column:
+                  name: specialty
+        - createIndex:
+            indexName: idx_providers_facility
+            tableName: providers
+            columns:
+              - column:
+                  name: facility_id
+        - createIndex:
+            indexName: idx_providers_active_deleted
+            tableName: providers
+            columns:
+              - column:
+                  name: active
+              - column:
+                  name: deleted
+
+  - changeSet:
+      id: provider-002-create-provider-availabilities
+      author: deltacare
+      comment: Weekly provider scheduling and availability windows per tenant
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: provider_availabilities
+      changes:
+        - createTable:
+            tableName: provider_availabilities
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_provider_availabilities
+                    nullable: false
+              - column:
+                  name: tenant_id
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: provider_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: day_of_week
+                  type: VARCHAR(15)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: start_time
+                  type: VARCHAR(5)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: end_time
+                  type: VARCHAR(5)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: slot_duration_minutes
+                  type: INTEGER
+                  defaultValueNumeric: 30
+                  constraints:
+                    nullable: false
+              - column:
+                  name: telehealth_allowed
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: provider_availabilities
+            baseColumnNames: provider_id
+            referencedTableName: providers
+            referencedColumnNames: id
+            constraintName: fk_pa_provider_id
+        - createIndex:
+            indexName: idx_pa_tenant_provider
+            tableName: provider_availabilities
+            columns:
+              - column:
+                  name: tenant_id
+              - column:
+                  name: provider_id

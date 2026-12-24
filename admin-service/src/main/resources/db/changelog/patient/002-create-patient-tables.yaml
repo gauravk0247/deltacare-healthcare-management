@@ -1,0 +1,280 @@
+databaseChangeLog:
+  - changeSet:
+      id: patient-002-create-patients
+      author: deltacare
+      comment: Multi-tenant patient portal profiles linked to auth users and white-label tenants
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: patients
+      changes:
+        - createTable:
+            tableName: patients
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_patients
+                    nullable: false
+              - column:
+                  name: tenant_id
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: auth_user_id
+                  type: UUID
+              - column:
+                  name: username
+                  type: VARCHAR(100)
+              - column:
+                  name: mrn
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: first_name
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_name
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: date_of_birth
+                  type: DATE
+              - column:
+                  name: gender
+                  type: VARCHAR(20)
+              - column:
+                  name: email
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: phone
+                  type: VARCHAR(32)
+              - column:
+                  name: blood_group
+                  type: VARCHAR(10)
+              - column:
+                  name: address_line1
+                  type: VARCHAR(200)
+              - column:
+                  name: address_line2
+                  type: VARCHAR(200)
+              - column:
+                  name: city
+                  type: VARCHAR(100)
+              - column:
+                  name: state_code
+                  type: VARCHAR(2)
+              - column:
+                  name: postal_code
+                  type: VARCHAR(20)
+              - column:
+                  name: country_code
+                  type: VARCHAR(2)
+                  defaultValue: US
+                  constraints:
+                    nullable: false
+              - column:
+                  name: emergency_contact_name
+                  type: VARCHAR(150)
+              - column:
+                  name: emergency_contact_phone
+                  type: VARCHAR(32)
+              - column:
+                  name: emergency_contact_relationship
+                  type: VARCHAR(60)
+              - column:
+                  name: insurance_provider
+                  type: VARCHAR(150)
+              - column:
+                  name: insurance_policy_number
+                  type: VARCHAR(80)
+              - column:
+                  name: insurance_group_number
+                  type: VARCHAR(80)
+              - column:
+                  name: primary_provider_id
+                  type: UUID
+              - column:
+                  name: allergies
+                  type: VARCHAR(1000)
+              - column:
+                  name: notes
+                  type: VARCHAR(1000)
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deleted
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deleted_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: patients
+            columnNames: tenant_id, mrn
+            constraintName: uk_patients_tenant_mrn
+        - addUniqueConstraint:
+            tableName: patients
+            columnNames: tenant_id, email
+            constraintName: uk_patients_tenant_email
+        - createIndex:
+            indexName: idx_patients_tenant
+            tableName: patients
+            columns:
+              - column:
+                  name: tenant_id
+        - createIndex:
+            indexName: idx_patients_username
+            tableName: patients
+            columns:
+              - column:
+                  name: username
+        - createIndex:
+            indexName: idx_patients_primary_provider
+            tableName: patients
+            columns:
+              - column:
+                  name: primary_provider_id
+        - createIndex:
+            indexName: idx_patients_active_deleted
+            tableName: patients
+            columns:
+              - column:
+                  name: active
+              - column:
+                  name: deleted
+
+  - changeSet:
+      id: patient-002-create-patient-appointments
+      author: deltacare
+      comment: Multi-tenant patient appointments linking patients to providers and facilities
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: patient_appointments
+      changes:
+        - createTable:
+            tableName: patient_appointments
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_patient_appointments
+                    nullable: false
+              - column:
+                  name: tenant_id
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: patient_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: provider_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: provider_name
+                  type: VARCHAR(200)
+              - column:
+                  name: facility_id
+                  type: UUID
+              - column:
+                  name: appointment_type
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(25)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: scheduled_start
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: scheduled_end
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: reason_for_visit
+                  type: VARCHAR(500)
+              - column:
+                  name: clinical_notes
+                  type: VARCHAR(1000)
+              - column:
+                  name: cancellation_reason
+                  type: VARCHAR(500)
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: patient_appointments
+            baseColumnNames: patient_id
+            referencedTableName: patients
+            referencedColumnNames: id
+            constraintName: fk_appt_patient_id
+        - createIndex:
+            indexName: idx_appt_tenant_patient
+            tableName: patient_appointments
+            columns:
+              - column:
+                  name: tenant_id
+              - column:
+                  name: patient_id
+        - createIndex:
+            indexName: idx_appt_tenant_provider
+            tableName: patient_appointments
+            columns:
+              - column:
+                  name: tenant_id
+              - column:
+                  name: provider_id
+        - createIndex:
+            indexName: idx_appt_status
+            tableName: patient_appointments
+            columns:
+              - column:
+                  name: status
