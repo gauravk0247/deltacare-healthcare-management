@@ -1,6 +1,8 @@
 package com.discovery.healthcare.auth.service.impl;
 
+import com.discovery.healthcare.auth.client.AdminBootstrapClient;
 import com.discovery.healthcare.auth.client.AdminMigrationClient;
+import com.discovery.healthcare.auth.client.TenantBootstrapResult;
 import com.discovery.healthcare.auth.client.TenantSchemaProvisionResult;
 import com.discovery.healthcare.auth.config.KeycloakProperties;
 import com.discovery.healthcare.auth.config.ServiceClientProperties;
@@ -22,11 +24,13 @@ import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -45,6 +49,9 @@ class TenantServiceImplTest {
 
 	@Mock
 	private AdminMigrationClient adminMigrationClient;
+
+	@Mock
+	private AdminBootstrapClient adminBootstrapClient;
 
 	@Mock
 	private TransactionTemplate transactionTemplate;
@@ -74,6 +81,7 @@ class TenantServiceImplTest {
 			keycloakProperties,
 			serviceClientProperties,
 			adminMigrationClient,
+			adminBootstrapClient,
 			transactionTemplate,
 			new TenantMapper()
 		);
@@ -91,6 +99,18 @@ class TenantServiceImplTest {
 		});
 		when(adminMigrationClient.provisionTenantSchema(tenantId, "mayo-clinic"))
 			.thenReturn(new TenantSchemaProvisionResult("tenant_mayo_clinic", "SUCCESS", 5, null));
+		when(adminBootstrapClient.bootstrapTenant(tenantId, "mayo-clinic"))
+			.thenReturn(new TenantBootstrapResult(
+				tenantId,
+				"mayo-clinic",
+				true,
+				List.of(
+					new TenantBootstrapResult.PortalSummary("ADMIN", true, false, "Mayo Admin", "https://admin.mayo.org"),
+					new TenantBootstrapResult.PortalSummary("PROVIDER", true, false, "Mayo Provider", "https://provider.mayo.org"),
+					new TenantBootstrapResult.PortalSummary("PATIENT", true, true, "Mayo Patient", "https://patient.mayo.org")
+				),
+				null
+			));
 
 		TenantResponse response = service.createTenant(new CreateTenantRequest(
 			"mayo-clinic", "Mayo Clinic", "mayo.org", "1234567890", "MN", "admin@mayo.org"
@@ -100,7 +120,10 @@ class TenantServiceImplTest {
 		assertEquals("mayo-clinic", response.tenantCode());
 		assertEquals("tenant_mayo_clinic", response.schemaName());
 		assertEquals("SUCCESS", response.schemaMigrationStatus());
+		assertTrue(Boolean.TRUE.equals(response.brandingInitialized()));
+		assertEquals(3, response.portalsInitialized());
 		verify(adminMigrationClient).provisionTenantSchema(tenantId, "mayo-clinic");
+		verify(adminBootstrapClient).bootstrapTenant(tenantId, "mayo-clinic");
 	}
 
 	@Test
@@ -112,6 +135,7 @@ class TenantServiceImplTest {
 			keycloakProperties,
 			disabledProps,
 			adminMigrationClient,
+			adminBootstrapClient,
 			transactionTemplate,
 			new TenantMapper()
 		);
@@ -130,6 +154,7 @@ class TenantServiceImplTest {
 		));
 
 		verify(adminMigrationClient, never()).provisionTenantSchema(any(), any());
+		verify(adminBootstrapClient, never()).bootstrapTenant(any(), any());
 	}
 
 	@Test
@@ -140,6 +165,7 @@ class TenantServiceImplTest {
 			keycloakProperties,
 			serviceClientProperties,
 			adminMigrationClient,
+			adminBootstrapClient,
 			transactionTemplate,
 			new TenantMapper()
 		);

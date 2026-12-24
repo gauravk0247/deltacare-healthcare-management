@@ -1,6 +1,8 @@
 package com.discovery.healthcare.auth.service.impl;
 
+import com.discovery.healthcare.auth.client.AdminBootstrapClient;
 import com.discovery.healthcare.auth.client.AdminMigrationClient;
+import com.discovery.healthcare.auth.client.TenantBootstrapResult;
 import com.discovery.healthcare.auth.client.TenantSchemaProvisionResult;
 import com.discovery.healthcare.auth.config.KeycloakProperties;
 import com.discovery.healthcare.auth.config.ServiceClientProperties;
@@ -38,6 +40,7 @@ public class TenantServiceImpl implements TenantService {
 	private final KeycloakProperties keycloakProperties;
 	private final ServiceClientProperties serviceClientProperties;
 	private final AdminMigrationClient adminMigrationClient;
+	private final AdminBootstrapClient adminBootstrapClient;
 	private final TransactionTemplate transactionTemplate;
 	private final TenantMapper tenantMapper;
 
@@ -84,11 +87,13 @@ public class TenantServiceImpl implements TenantService {
 		});
 
 		TenantSchemaProvisionResult schemaResult = null;
+		TenantBootstrapResult bootstrapResult = null;
 		if (saved != null && serviceClientProperties.autoProvisionTenantSchema()) {
 			schemaResult = adminMigrationClient.provisionTenantSchema(saved.getId(), saved.getTenantCode());
+			bootstrapResult = adminBootstrapClient.bootstrapTenant(saved.getId(), saved.getTenantCode());
 		}
 
-		return tenantMapper.toResponse(saved, schemaResult);
+		return tenantMapper.toResponse(saved, schemaResult, bootstrapResult);
 	}
 
 	@Override

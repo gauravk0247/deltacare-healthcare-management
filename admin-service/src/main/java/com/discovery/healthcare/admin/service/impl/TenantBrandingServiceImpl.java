@@ -5,8 +5,10 @@ import com.discovery.healthcare.admin.dto.request.PatchTenantBrandingRequest;
 import com.discovery.healthcare.admin.dto.request.UpsertTenantBrandingRequest;
 import com.discovery.healthcare.admin.dto.response.PageResponse;
 import com.discovery.healthcare.admin.dto.response.PublicBrandingResponse;
+import com.discovery.healthcare.admin.dto.response.PublicPortalBrandingResponse;
 import com.discovery.healthcare.admin.dto.response.TenantBrandingResponse;
 import com.discovery.healthcare.admin.dto.response.TenantPortalConfigResponse;
+import com.discovery.healthcare.admin.entity.PortalType;
 import com.discovery.healthcare.admin.entity.TenantBranding;
 import com.discovery.healthcare.admin.entity.TenantRecord;
 import com.discovery.healthcare.admin.exception.DuplicateResourceException;
@@ -229,6 +231,65 @@ public class TenantBrandingServiceImpl implements TenantBrandingService {
 		return tenantBranding != null
 			? brandingMapper.toPublicDto(tenantBranding, portals)
 			: brandingMapper.toFallbackPublicDto(tenant, portals);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public PublicPortalBrandingResponse resolvePublicPortal(PortalType portalType, String domain, String tenantCode) {
+		PublicBrandingResponse base;
+		if (tenantCode != null && !tenantCode.isBlank()) {
+			base = resolvePublicByTenantCode(tenantCode);
+		} else if (domain != null && !domain.isBlank()) {
+			base = resolvePublicByDomain(domain);
+		} else {
+			throw new IllegalArgumentException("Either domain or tenantCode query parameter must be provided");
+		}
+
+		TenantRecord tenant = tenantRecordRepository.findByTenantCodeIgnoreCase(base.tenantCode())
+			.orElseThrow(() -> new ResourceNotFoundException("No tenant found for code: " + base.tenantCode()));
+
+		TenantPortalConfigResponse portal = portalConfigRepository
+			.findByTenantIdAndPortalType(tenant.getId(), portalType)
+			.map(portalConfigMapper::toDto)
+			.orElse(null);
+
+		boolean portalEnabled = portal == null || portal.enabled();
+		String portalTitle = (portal != null && portal.portalTitle() != null && !portal.portalTitle().isBlank())
+			? portal.portalTitle()
+			: base.companyDisplayName() + " " + formatPortalLabel(portalType) + " Portal";
+		String portalUrl = portal != null ? portal.portalUrl() : null;
+
+		return new PublicPortalBrandingResponse(
+			base.tenantCode(),
+			portalType,
+			portalEnabled,
+			base.companyDisplayName(),
+			portalTitle,
+			base.tagline(),
+			base.logoUrl(),
+			base.darkLogoUrl(),
+			base.faviconUrl(),
+			base.primaryColor(),
+			base.secondaryColor(),
+			base.accentColor(),
+			base.customDomain(),
+			portalUrl,
+			base.supportEmail(),
+			base.supportPhone(),
+			base.websiteUrl(),
+			base.footerText(),
+			base.defaultTimezone(),
+			base.defaultLocale(),
+			portal
+		);
+	}
+
+	private String formatPortalLabel(PortalType portalType) {
+		return switch (portalType) {
+			case ADMIN -> "Admin";
+			case PROVIDER -> "Provider";
+			case PATIENT -> "Patient";
+		};
 	}
 
 	private List<TenantPortalConfigResponse> loadEnabledPortals(UUID tenantId) {

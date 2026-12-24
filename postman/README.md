@@ -49,10 +49,10 @@ postman/
 |---|---|---|---|
 | `gateway-service` | `8082` | Entry point (`/actuator/**`) | Active |
 | `auth-service` | `8081` | `/api/v1/auth/**`, `/api/v1/tenants/**`, `/api/v1/admin/users/**`, `/api/v1/admin/admins/**` | Active |
-| `admin-service` | `8085` | `/api/v1/admin/migrations/**` | Active |
+| `admin-service` | `8085` | `/api/v1/admin/migrations/**`, `/api/v1/admin/branding/**`, `/api/v1/admin/tenants/**`, `/api/v1/admin/dashboard/**`, `/api/v1/public/branding/**` | Active |
 | `partner-integration-service` | `8086` | `/api/v1/integrations/**` | Active |
 | `discovery-service` (Eureka) | `8761` | Direct (`/eureka/apps`) | Active |
-| `patient-service` | Not set (`8080` default) | `/api/v1/patients/**` | Scaffold only (no controllers yet) |
-| `provider-service` | Not set (`8080` default) | `/api/v1/providers/**` | Scaffold only (no controllers yet) |
+| `provider-service` | `8083` | `/api/v1/providers/**`, `/api/v1/public/providers/**` | Active |
+| `patient-service` | `8084` | `/api/v1/patients/**` | Active |
 | `core-service` | — | — | Shared library (no REST endpoints) |
 | Keycloak (OIDC) | `8090` | Direct (`/realms/deltacare/...`) | Identity provider |

@@ -23,6 +23,8 @@ public record TenantResponse(
 	Instant createdAt,
 	Instant updatedAt,
 	String schemaName,
-	String schemaMigrationStatus
+	String schemaMigrationStatus,
+	Boolean brandingInitialized,
+	Integer portalsInitialized
 ) {
 }

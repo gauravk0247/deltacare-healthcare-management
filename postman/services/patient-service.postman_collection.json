@@ -1,0 +1,82 @@
+{
+  "info": {
+    "name": "DeltaCare - patient-service",
+    "description": "Multi-tenant white-label Patient Portal, Patient Management & Appointments REST APIs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Portal Context (White-Label)",
+      "request": {
+        "method": "GET",
+        "url": "{{patientServiceUrl}}/api/v1/patients/portal-context"
+      }
+    },
+    {
+      "name": "Dashboard Summary",
+      "request": {
+        "method": "GET",
+        "url": "{{patientServiceUrl}}/api/v1/patients/dashboard/summary"
+      }
+    },
+    {
+      "name": "Create Patient (with optional login)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"tenantId\": \"{{tenantCode}}\",\n  \"username\": \"jane.doe\",\n  \"password\": \"Patient@123\",\n  \"provisionLoginAccount\": true,\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Doe\",\n  \"dateOfBirth\": \"1990-05-14\",\n  \"gender\": \"FEMALE\",\n  \"email\": \"jane.doe@example.com\",\n  \"phone\": \"555-0100\",\n  \"stateCode\": \"MN\",\n  \"insuranceProvider\": \"BlueCross\"\n}"
+        },
+        "url": "{{patientServiceUrl}}/api/v1/patients"
+      }
+    },
+    {
+      "name": "List Patients",
+      "request": {
+        "method": "GET",
+        "url": "{{patientServiceUrl}}/api/v1/patients?page=0&size=20"
+      }
+    },
+    {
+      "name": "Get My Patient Profile",
+      "request": {
+        "method": "GET",
+        "url": "{{patientServiceUrl}}/api/v1/patients/me"
+      }
+    },
+    {
+      "name": "Book My Appointment",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"providerId\": \"{{providerId}}\",\n  \"appointmentType\": \"TELEHEALTH\",\n  \"scheduledStart\": \"2026-12-30T15:00:00Z\",\n  \"scheduledEnd\": \"2026-12-30T15:30:00Z\",\n  \"reasonForVisit\": \"Annual checkup\"\n}"
+        },
+        "url": "{{patientServiceUrl}}/api/v1/patients/me/appointments"
+      }
+    },
+    {
+      "name": "List My Appointments",
+      "request": {
+        "method": "GET",
+        "url": "{{patientServiceUrl}}/api/v1/patients/me/appointments?page=0&size=20"
+      }
+    }
+  ]
+}

@@ -4,7 +4,9 @@ import com.discovery.healthcare.admin.dto.request.PatchTenantBrandingRequest;
 import com.discovery.healthcare.admin.dto.request.UpsertTenantBrandingRequest;
 import com.discovery.healthcare.admin.dto.response.PageResponse;
 import com.discovery.healthcare.admin.dto.response.PublicBrandingResponse;
+import com.discovery.healthcare.admin.dto.response.PublicPortalBrandingResponse;
 import com.discovery.healthcare.admin.dto.response.TenantBrandingResponse;
+import com.discovery.healthcare.admin.entity.PortalType;
 import org.springframework.security.core.Authentication;
 
 import java.util.UUID;
@@ -37,4 +39,6 @@ public interface TenantBrandingService {
 	PublicBrandingResponse resolvePublicByDomain(String domain);
 
 	PublicBrandingResponse resolvePublicByTenantCode(String tenantCode);
+
+	PublicPortalBrandingResponse resolvePublicPortal(PortalType portalType, String domain, String tenantCode);
 }

@@ -14,6 +14,8 @@ public interface TenantRepository extends JpaRepository<Tenant, UUID> {
 
 	Optional<Tenant> findByTenantCodeIgnoreCase(String tenantCode);
 
+	Optional<Tenant> findByDomainIgnoreCase(String domain);
+
 	boolean existsByTenantCodeIgnoreCase(String tenantCode);
 
 	boolean existsByDomainIgnoreCase(String domain);

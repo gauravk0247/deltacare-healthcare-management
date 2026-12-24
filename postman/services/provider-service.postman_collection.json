@@ -1,0 +1,83 @@
+{
+  "info": {
+    "name": "DeltaCare - provider-service",
+    "description": "Multi-tenant white-label Provider Portal & Provider Management REST APIs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Portal Context (White-Label)",
+      "request": {
+        "method": "GET",
+        "url": "{{providerServiceUrl}}/api/v1/providers/portal-context"
+      }
+    },
+    {
+      "name": "Dashboard Summary",
+      "request": {
+        "method": "GET",
+        "url": "{{providerServiceUrl}}/api/v1/providers/dashboard/summary"
+      }
+    },
+    {
+      "name": "Public Provider Directory",
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "GET",
+        "url": "{{providerServiceUrl}}/api/v1/public/providers?tenantCode={{tenantCode}}"
+      }
+    },
+    {
+      "name": "Create Provider (with optional login)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"tenantId\": \"{{tenantCode}}\",\n  \"username\": \"dr.smith\",\n  \"password\": \"Provider@123\",\n  \"provisionLoginAccount\": true,\n  \"providerCode\": \"PROV-001\",\n  \"npiNumber\": \"1234567890\",\n  \"firstName\": \"Alice\",\n  \"lastName\": \"Smith\",\n  \"email\": \"alice.smith@mayo.org\",\n  \"providerType\": \"PHYSICIAN\",\n  \"specialty\": \"Cardiology\",\n  \"credentials\": \"MD, FACC\",\n  \"licenseState\": \"MN\",\n  \"consultationFee\": 250.00\n}"
+        },
+        "url": "{{providerServiceUrl}}/api/v1/providers"
+      }
+    },
+    {
+      "name": "List Providers",
+      "request": {
+        "method": "GET",
+        "url": "{{providerServiceUrl}}/api/v1/providers?page=0&size=20"
+      }
+    },
+    {
+      "name": "Get My Provider Profile",
+      "request": {
+        "method": "GET",
+        "url": "{{providerServiceUrl}}/api/v1/providers/me"
+      }
+    },
+    {
+      "name": "Update Provider Availability",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "[\n  {\n    \"dayOfWeek\": \"MONDAY\",\n    \"startTime\": \"09:00\",\n    \"endTime\": \"17:00\",\n    \"slotDurationMinutes\": 30,\n    \"telehealthAllowed\": true\n  }\n]"
+        },
+        "url": "{{providerServiceUrl}}/api/v1/providers/{{providerId}}/availability"
+      }
+    }
+  ]
+}

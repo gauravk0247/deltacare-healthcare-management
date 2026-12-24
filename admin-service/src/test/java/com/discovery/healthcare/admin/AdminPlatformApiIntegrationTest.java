@@ -312,4 +312,42 @@ class AdminPlatformApiIntegrationTest {
 		mockMvc.perform(get("/api/v1/admin/tenants"))
 			.andExpect(status().isUnauthorized());
 	}
+
+	@Test
+	void bootstrapTenant_andResolvePublicPortal_succeedsIdempotently() throws Exception {
+		mockMvc.perform(post("/api/v1/admin/tenants/{tenantId}/bootstrap", mercyId)
+				.with(superAdminJwt()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.tenantCode").value("mercy-health"))
+			.andExpect(jsonPath("$.data.brandingCreated").value(true))
+			.andExpect(jsonPath("$.data.branding.companyDisplayName").value("Mercy Health"))
+			.andExpect(jsonPath("$.data.branding.providerPortalUrl").value("https://provider.mercy.deltacare.test"))
+			.andExpect(jsonPath("$.data.branding.patientPortalUrl").value("https://patient.mercy.deltacare.test"))
+			.andExpect(jsonPath("$.data.portals", hasSize(3)));
+
+		// Second call is idempotent
+		mockMvc.perform(post("/api/v1/admin/tenants/{tenantId}/bootstrap", mercyId)
+				.with(superAdminJwt()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.brandingCreated").value(false))
+			.andExpect(jsonPath("$.data.portals", hasSize(3)));
+
+		// Unauthenticated white-label portal resolution works for PROVIDER and PATIENT
+		mockMvc.perform(get("/api/v1/public/branding/resolve-portal")
+				.param("portalType", "PROVIDER")
+				.param("domain", "mercy.deltacare.test"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.tenantCode").value("mercy-health"))
+			.andExpect(jsonPath("$.data.portalType").value("PROVIDER"))
+			.andExpect(jsonPath("$.data.portalEnabled").value(true))
+			.andExpect(jsonPath("$.data.companyDisplayName").value("Mercy Health"))
+			.andExpect(jsonPath("$.data.portalTitle").value("Mercy Health Provider Portal"));
+
+		mockMvc.perform(get("/api/v1/public/branding/resolve-portal")
+				.param("portalType", "PATIENT")
+				.param("tenantCode", "mercy-health"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.portalType").value("PATIENT"))
+			.andExpect(jsonPath("$.data.portal.allowSelfRegistration").value(true));
+	}
 }
