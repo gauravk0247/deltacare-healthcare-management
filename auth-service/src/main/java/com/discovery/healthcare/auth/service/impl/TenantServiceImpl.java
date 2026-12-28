@@ -90,7 +90,20 @@ public class TenantServiceImpl implements TenantService {
 		TenantBootstrapResult bootstrapResult = null;
 		if (saved != null && serviceClientProperties.autoProvisionTenantSchema()) {
 			schemaResult = adminMigrationClient.provisionTenantSchema(saved.getId(), saved.getTenantCode());
-			bootstrapResult = adminBootstrapClient.bootstrapTenant(saved.getId(), saved.getTenantCode());
+			AdminBootstrapClient.BootstrapBrandingPayload brandingPayload =
+				new AdminBootstrapClient.BootstrapBrandingPayload(
+					request.themePreset(),
+					request.primaryColor(),
+					request.secondaryColor(),
+					request.accentColor(),
+					request.logoUrl(),
+					request.tagline()
+				);
+			bootstrapResult = adminBootstrapClient.bootstrapTenant(
+				saved.getId(),
+				saved.getTenantCode(),
+				brandingPayload.isEmpty() ? null : brandingPayload
+			);
 		}
 
 		return tenantMapper.toResponse(saved, schemaResult, bootstrapResult);

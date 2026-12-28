@@ -22,7 +22,7 @@ import java.util.UUID;
 )
 public interface AdminMigrationFeignClient {
 
-	@PostMapping("/tenants/{tenantId}/apply")
+	@PostMapping("/company/{tenantId}/apply")
 	ApiResponse<TenantSchemaProvisionResult> applyForTenant(
 		@PathVariable("tenantId") UUID tenantId,
 		@RequestParam(value = "force", defaultValue = "false") boolean force,

@@ -96,7 +96,7 @@
               }
             ],
             "url": {
-              "raw": "{{adminBaseUrl}}/api/v1/admin/migrations/tenants/:tenantId/apply?force=false",
+              "raw": "{{adminBaseUrl}}/api/v1/admin/migrations/company/:tenantId/apply?force=false",
               "host": [
                 "{{adminBaseUrl}}"
               ],
@@ -105,7 +105,7 @@
                 "v1",
                 "admin",
                 "migrations",
-                "tenants",
+                "company",
                 ":tenantId",
                 "apply"
               ],
@@ -256,7 +256,7 @@
               }
             ],
             "url": {
-              "raw": "{{adminBaseUrl}}/api/v1/admin/migrations/tenants/:tenantId/history?page=0&size=20",
+              "raw": "{{adminBaseUrl}}/api/v1/admin/migrations/company/:tenantId/history?page=0&size=20",
               "host": [
                 "{{adminBaseUrl}}"
               ],
@@ -265,7 +265,7 @@
                 "v1",
                 "admin",
                 "migrations",
-                "tenants",
+                "company",
                 ":tenantId",
                 "history"
               ],

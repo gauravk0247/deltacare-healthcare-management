@@ -96,6 +96,7 @@ class ProviderApiIntegrationTest {
 			new PortalBrandingInfo(
 				"mayo-clinic", "PROVIDER", true, "Mayo Clinic", "Mayo Clinic Provider Portal",
 				"Trusted Care", null, null, null, "#003087", "#0066CC", "#00A896",
+				"CLINICAL_BLUE", Map.of("cssVariables", Map.of("--brand-primary", "#003087")),
 				"mayo.org", "https://provider.mayo.org", "support@mayo.org", null, null,
 				"America/Chicago", "en-US",
 				new PortalBrandingInfo.PortalSettings(true, false, false, false, 30, List.of("EHR", "APPOINTMENTS"), "Welcome")

@@ -16,7 +16,8 @@ import java.util.UUID;
 
 /**
  * OpenFeign-backed client for bootstrapping and querying tenant white-label portal settings
- * from {@code admin-service}. Gracefully degrades if {@code admin-service} is temporarily unreachable.
+ * and color panels from {@code admin-service}. Gracefully degrades if {@code admin-service}
+ * is temporarily unreachable.
  */
 @Slf4j
 @Component
@@ -27,13 +28,18 @@ public class AdminBootstrapClientImpl implements AdminBootstrapClient {
 	private final AdminPublicBrandingFeignClient publicBrandingFeignClient;
 
 	@Override
-	public TenantBootstrapResult bootstrapTenant(UUID tenantId, String tenantCode) {
+	public TenantBootstrapResult bootstrapTenant(
+		UUID tenantId,
+		String tenantCode,
+		BootstrapBrandingPayload branding
+	) {
 		try {
-			ApiResponse<TenantBootstrapResult> response = bootstrapFeignClient.bootstrapTenant(tenantId, tenantCode);
+			BootstrapBrandingPayload body = (branding != null && !branding.isEmpty()) ? branding : null;
+			ApiResponse<TenantBootstrapResult> response = bootstrapFeignClient.bootstrapTenant(tenantId, tenantCode, body);
 			if (response == null || response.data() == null) {
 				String message = "Empty response from admin-service while bootstrapping white-label portals for tenant: " + tenantCode;
 				log.warn(message);
-				return new TenantBootstrapResult(tenantId, tenantCode, false, List.of(), message);
+				return new TenantBootstrapResult(tenantId, tenantCode, false, null, List.of(), message);
 			}
 			TenantBootstrapResult result = response.data();
 			log.info(
@@ -43,7 +49,7 @@ public class AdminBootstrapClientImpl implements AdminBootstrapClient {
 			return result;
 		} catch (RuntimeException ex) {
 			log.error("Failed to bootstrap white-label portals for tenant '{}': {}", tenantCode, ex.getMessage());
-			return new TenantBootstrapResult(tenantId, tenantCode, false, List.of(), ex.getMessage());
+			return new TenantBootstrapResult(tenantId, tenantCode, false, null, List.of(), ex.getMessage());
 		}
 	}
 

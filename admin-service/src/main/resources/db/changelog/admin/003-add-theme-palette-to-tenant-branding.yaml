@@ -1,0 +1,36 @@
+databaseChangeLog:
+  - changeSet:
+      id: admin-003-add-theme-preset-column
+      author: deltacare
+      comment: Optional healthcare theme preset name selected for white-label tenant portals
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: tenant_branding
+                columnName: theme_preset
+      changes:
+        - addColumn:
+            tableName: tenant_branding
+            columns:
+              - column:
+                  name: theme_preset
+                  type: VARCHAR(40)
+
+  - changeSet:
+      id: admin-003-add-color-palette-json-column
+      author: deltacare
+      comment: Auto-generated white-label color panel JSON derived from selected brand colors
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: tenant_branding
+                columnName: color_palette_json
+      changes:
+        - addColumn:
+            tableName: tenant_branding
+            columns:
+              - column:
+                  name: color_palette_json
+                  type: VARCHAR(16000)

@@ -74,6 +74,12 @@ public class TenantBranding {
 	@Column(name = "accent_color", length = 20)
 	private String accentColor;
 
+	@Column(name = "theme_preset", length = 40)
+	private String themePreset;
+
+	@Column(name = "color_palette_json", length = 16000)
+	private String colorPaletteJson;
+
 	@Column(name = "custom_domain", unique = true, length = 150)
 	private String customDomain;
 

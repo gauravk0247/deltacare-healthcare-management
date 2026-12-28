@@ -100,6 +100,7 @@ class PatientApiIntegrationTest {
 			new PortalBrandingInfo(
 				"mayo-clinic", "PATIENT", true, "Mayo Clinic", "Mayo Clinic Patient Portal",
 				"Your health, connected", null, null, null, "#003087", "#0066CC", "#00A896",
+				"CLINICAL_BLUE", Map.of("cssVariables", Map.of("--brand-primary", "#003087")),
 				"mayo.org", "https://patient.mayo.org", "support@mayo.org", null, null,
 				"America/Chicago", "en-US",
 				new PortalBrandingInfo.PortalSettings(true, true, false, false, 60, List.of("APPOINTMENTS", "TELEHEALTH"), "Welcome")

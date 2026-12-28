@@ -27,7 +27,7 @@ import java.util.UUID;
  * REST endpoints for configuring each tenant's {@code ADMIN}, {@code PROVIDER}, and {@code PATIENT} portals.
  */
 @RestController
-@RequestMapping("/api/v1/admin/tenants/{tenantId}/portals")
+@RequestMapping("/api/v1/admin/company/{tenantId}/portals")
 @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
 @RequiredArgsConstructor
 public class TenantPortalConfigController {

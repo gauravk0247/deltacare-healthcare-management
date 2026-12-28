@@ -1,11 +1,13 @@
 package com.discovery.healthcare.admin.service.impl;
 
 import com.discovery.healthcare.admin.config.CacheConfig;
+import com.discovery.healthcare.admin.dto.request.TenantBootstrapRequest;
 import com.discovery.healthcare.admin.dto.response.TenantBootstrapResponse;
 import com.discovery.healthcare.admin.dto.response.TenantBrandingResponse;
 import com.discovery.healthcare.admin.dto.response.TenantPortalConfigResponse;
 import com.discovery.healthcare.admin.entity.TenantBranding;
 import com.discovery.healthcare.admin.entity.TenantRecord;
+import com.discovery.healthcare.admin.entity.ThemePreset;
 import com.discovery.healthcare.admin.exception.ResourceNotFoundException;
 import com.discovery.healthcare.admin.mapper.TenantBrandingMapper;
 import com.discovery.healthcare.admin.repository.TenantBrandingRepository;
@@ -28,9 +30,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class TenantBootstrapServiceImpl implements TenantBootstrapService {
 
-	private static final String DEFAULT_PRIMARY_COLOR = "#0F4C81";
-	private static final String DEFAULT_SECONDARY_COLOR = "#1E88E5";
-	private static final String DEFAULT_ACCENT_COLOR = "#00A896";
 	private static final String DEFAULT_TIMEZONE = "America/New_York";
 	private static final String DEFAULT_LOCALE = "en-US";
 
@@ -43,25 +42,39 @@ public class TenantBootstrapServiceImpl implements TenantBootstrapService {
 
 	@Override
 	@Transactional
-	public TenantBootstrapResponse bootstrapTenant(UUID tenantId, Authentication authentication) {
+	public TenantBootstrapResponse bootstrapTenant(
+		UUID tenantId,
+		TenantBootstrapRequest request,
+		Authentication authentication
+	) {
 		TenantRecord tenant = tenantRecordRepository.findById(tenantId)
 			.orElseThrow(() -> new ResourceNotFoundException("Tenant not found for id: " + tenantId));
 		tenantAccessGuard.assertCanAccessTenant(tenant.getTenantCode(), authentication);
 
+		String domain = tenant.getDomain().trim().toLowerCase(Locale.ROOT);
 		boolean brandingCreated = false;
 		TenantBranding branding = brandingRepository.findByTenantId(tenantId).orElse(null);
+
 		if (branding == null) {
-			String domain = tenant.getDomain().trim().toLowerCase(Locale.ROOT);
 			String orgName = tenant.getOrganizationName().trim();
-			branding = brandingRepository.save(TenantBranding.builder()
+			ThemePreset preset = (request != null && request.themePreset() != null)
+				? request.themePreset()
+				: (request != null && request.primaryColor() != null && !request.primaryColor().isBlank()
+					? null
+					: ThemePreset.CLINICAL_BLUE);
+
+			branding = TenantBranding.builder()
 				.tenantId(tenant.getId())
 				.tenantCode(tenant.getTenantCode())
 				.companyDisplayName(orgName)
 				.legalName(orgName)
-				.tagline("Powered by " + orgName)
-				.primaryColor(DEFAULT_PRIMARY_COLOR)
-				.secondaryColor(DEFAULT_SECONDARY_COLOR)
-				.accentColor(DEFAULT_ACCENT_COLOR)
+				.tagline(request != null && hasText(request.tagline()) ? request.tagline().trim() : "Powered by " + orgName)
+				.logoUrl(request != null ? trimOrNull(request.logoUrl()) : null)
+				.darkLogoUrl(request != null ? trimOrNull(request.darkLogoUrl()) : null)
+				.faviconUrl(request != null ? trimOrNull(request.faviconUrl()) : null)
+				.primaryColor(request != null ? trimOrNull(request.primaryColor()) : null)
+				.secondaryColor(request != null ? trimOrNull(request.secondaryColor()) : null)
+				.accentColor(request != null ? trimOrNull(request.accentColor()) : null)
 				.customDomain(domain)
 				.adminPortalUrl("https://admin." + domain)
 				.providerPortalUrl("https://provider." + domain)
@@ -72,8 +85,57 @@ public class TenantBootstrapServiceImpl implements TenantBootstrapService {
 				.defaultTimezone(DEFAULT_TIMEZONE)
 				.defaultLocale(DEFAULT_LOCALE)
 				.active(true)
-				.build());
+				.build();
+
+			brandingMapper.applyGeneratedPalette(branding, preset);
+			branding = brandingRepository.save(branding);
 			brandingCreated = true;
+			evictCaches(branding, domain);
+		} else if (request != null && request.hasBrandingSelection()) {
+			if (hasText(request.tagline())) {
+				branding.setTagline(request.tagline().trim());
+			}
+			if (hasText(request.logoUrl())) {
+				branding.setLogoUrl(request.logoUrl().trim());
+			}
+			if (hasText(request.darkLogoUrl())) {
+				branding.setDarkLogoUrl(request.darkLogoUrl().trim());
+			}
+			if (hasText(request.faviconUrl())) {
+				branding.setFaviconUrl(request.faviconUrl().trim());
+			}
+			ThemePreset preset = request.themePreset();
+			boolean colorUpdated = preset != null
+				|| hasText(request.primaryColor())
+				|| hasText(request.secondaryColor())
+				|| hasText(request.accentColor());
+			if (colorUpdated) {
+				if (hasText(request.primaryColor())) {
+					branding.setPrimaryColor(request.primaryColor().trim());
+				} else if (preset != null) {
+					branding.setPrimaryColor(preset.getPrimaryColor());
+				}
+				if (hasText(request.secondaryColor())) {
+					branding.setSecondaryColor(request.secondaryColor().trim());
+				} else if (preset != null) {
+					branding.setSecondaryColor(preset.getSecondaryColor());
+				} else if (hasText(request.primaryColor())) {
+					branding.setSecondaryColor(null);
+				}
+				if (hasText(request.accentColor())) {
+					branding.setAccentColor(request.accentColor().trim());
+				} else if (preset != null) {
+					branding.setAccentColor(preset.getAccentColor());
+				} else if (hasText(request.primaryColor())) {
+					branding.setAccentColor(null);
+				}
+				brandingMapper.applyGeneratedPalette(branding, preset);
+			}
+			branding = brandingRepository.save(branding);
+			evictCaches(branding, domain);
+		} else if (branding.getColorPaletteJson() == null || branding.getColorPaletteJson().isBlank()) {
+			brandingMapper.applyGeneratedPalette(branding, parsePreset(branding.getThemePreset()));
+			branding = brandingRepository.save(branding);
 			evictCaches(branding, domain);
 		}
 
@@ -87,6 +149,25 @@ public class TenantBootstrapServiceImpl implements TenantBootstrapService {
 			brandingDto,
 			portals
 		);
+	}
+
+	private ThemePreset parsePreset(String presetName) {
+		if (!hasText(presetName)) {
+			return null;
+		}
+		try {
+			return ThemePreset.fromValue(presetName);
+		} catch (IllegalArgumentException ex) {
+			return null;
+		}
+	}
+
+	private boolean hasText(String value) {
+		return value != null && !value.isBlank();
+	}
+
+	private String trimOrNull(String value) {
+		return hasText(value) ? value.trim() : null;
 	}
 
 	private void evictCaches(TenantBranding branding, String domain) {

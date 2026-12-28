@@ -19,10 +19,10 @@ import java.util.UUID;
 
 /**
  * Fast read-only directory and aggregated overview APIs for the SuperAdmin and Admin UIs.
- * Tenant creation and lifecycle mutations remain owned by {@code auth-service} ({@code /api/v1/tenants/**}).
+ * Company creation and lifecycle mutations remain owned by {@code auth-service} ({@code /api/v1/company/**}).
  */
 @RestController
-@RequestMapping("/api/v1/admin/tenants")
+@RequestMapping("/api/v1/admin/company")
 @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
 @RequiredArgsConstructor
 public class TenantDirectoryController {

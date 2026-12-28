@@ -1,5 +1,6 @@
 package com.discovery.healthcare.admin.dto.request;
 
+import com.discovery.healthcare.admin.entity.ThemePreset;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -36,6 +37,8 @@ public record UpsertTenantBrandingRequest(
 
 	@Pattern(regexp = "^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$", message = "Accent color must be a valid hex code")
 	String accentColor,
+
+	ThemePreset themePreset,
 
 	@Size(max = 150)
 	String customDomain,

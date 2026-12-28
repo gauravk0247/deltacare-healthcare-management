@@ -3,6 +3,7 @@ package com.discovery.healthcare.auth.dto.response;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -25,6 +26,11 @@ public record TenantResponse(
 	String schemaName,
 	String schemaMigrationStatus,
 	Boolean brandingInitialized,
-	Integer portalsInitialized
+	Integer portalsInitialized,
+	String themePreset,
+	String primaryColor,
+	String secondaryColor,
+	String accentColor,
+	Map<String, Object> colorPalette
 ) {
 }

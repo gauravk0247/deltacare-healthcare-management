@@ -3,14 +3,17 @@ package com.discovery.healthcare.admin.service.impl;
 import com.discovery.healthcare.admin.config.CacheConfig;
 import com.discovery.healthcare.admin.dto.request.PatchTenantBrandingRequest;
 import com.discovery.healthcare.admin.dto.request.UpsertTenantBrandingRequest;
+import com.discovery.healthcare.admin.dto.response.ColorPaletteResponse;
 import com.discovery.healthcare.admin.dto.response.PageResponse;
 import com.discovery.healthcare.admin.dto.response.PublicBrandingResponse;
 import com.discovery.healthcare.admin.dto.response.PublicPortalBrandingResponse;
 import com.discovery.healthcare.admin.dto.response.TenantBrandingResponse;
 import com.discovery.healthcare.admin.dto.response.TenantPortalConfigResponse;
+import com.discovery.healthcare.admin.dto.response.ThemePresetResponse;
 import com.discovery.healthcare.admin.entity.PortalType;
 import com.discovery.healthcare.admin.entity.TenantBranding;
 import com.discovery.healthcare.admin.entity.TenantRecord;
+import com.discovery.healthcare.admin.entity.ThemePreset;
 import com.discovery.healthcare.admin.exception.DuplicateResourceException;
 import com.discovery.healthcare.admin.exception.ResourceNotFoundException;
 import com.discovery.healthcare.admin.mapper.TenantBrandingMapper;
@@ -18,6 +21,7 @@ import com.discovery.healthcare.admin.mapper.TenantPortalConfigMapper;
 import com.discovery.healthcare.admin.repository.TenantBrandingRepository;
 import com.discovery.healthcare.admin.repository.TenantPortalConfigRepository;
 import com.discovery.healthcare.admin.repository.TenantRecordRepository;
+import com.discovery.healthcare.admin.service.ColorPaletteGenerator;
 import com.discovery.healthcare.admin.service.TenantBrandingService;
 import com.discovery.healthcare.admin.tenant.TenantAccessGuard;
 import lombok.RequiredArgsConstructor;
@@ -50,6 +54,7 @@ public class TenantBrandingServiceImpl implements TenantBrandingService {
 	private final TenantPortalConfigRepository portalConfigRepository;
 	private final TenantBrandingMapper brandingMapper;
 	private final TenantPortalConfigMapper portalConfigMapper;
+	private final ColorPaletteGenerator colorPaletteGenerator;
 	private final TenantAccessGuard tenantAccessGuard;
 	private final CacheManager cacheManager;
 
@@ -272,6 +277,8 @@ public class TenantBrandingServiceImpl implements TenantBrandingService {
 			base.primaryColor(),
 			base.secondaryColor(),
 			base.accentColor(),
+			base.themePreset(),
+			base.colorPalette(),
 			base.customDomain(),
 			portalUrl,
 			base.supportEmail(),
@@ -282,6 +289,28 @@ public class TenantBrandingServiceImpl implements TenantBrandingService {
 			base.defaultLocale(),
 			portal
 		);
+	}
+
+	@Override
+	public List<ThemePresetResponse> listThemePresets() {
+		return colorPaletteGenerator.listPresets();
+	}
+
+	@Override
+	public ColorPaletteResponse previewColorPalette(
+		ThemePreset themePreset,
+		String primaryColor,
+		String secondaryColor,
+		String accentColor
+	) {
+		return colorPaletteGenerator.generate(themePreset, primaryColor, secondaryColor, accentColor);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public String getThemeCssByTenantCode(String tenantCode) {
+		PublicBrandingResponse branding = resolvePublicByTenantCode(tenantCode);
+		return colorPaletteGenerator.toCssStylesheet(branding.tenantCode(), branding.colorPalette());
 	}
 
 	private String formatPortalLabel(PortalType portalType) {

@@ -52,7 +52,7 @@ public class TenantBrandingController {
 		return ResponseEntity.ok(ApiResponse.ok("Tenant branding list fetched", result));
 	}
 
-	@GetMapping("/tenants/{tenantId}")
+	@GetMapping("/company/{tenantId}")
 	public ResponseEntity<ApiResponse<TenantBrandingResponse>> getByTenantId(
 		@PathVariable UUID tenantId,
 		Authentication authentication
@@ -70,7 +70,7 @@ public class TenantBrandingController {
 		return ResponseEntity.ok(ApiResponse.ok("Tenant branding fetched", response));
 	}
 
-	@PutMapping("/tenants/{tenantId}")
+	@PutMapping("/company/{tenantId}")
 	public ResponseEntity<ApiResponse<TenantBrandingResponse>> upsertByTenantId(
 		@PathVariable UUID tenantId,
 		@Valid @RequestBody UpsertTenantBrandingRequest request,
@@ -80,7 +80,7 @@ public class TenantBrandingController {
 		return ResponseEntity.ok(ApiResponse.ok("Tenant branding saved", response));
 	}
 
-	@PatchMapping("/tenants/{tenantId}")
+	@PatchMapping("/company/{tenantId}")
 	public ResponseEntity<ApiResponse<TenantBrandingResponse>> patchByTenantId(
 		@PathVariable UUID tenantId,
 		@Valid @RequestBody PatchTenantBrandingRequest request,
@@ -90,7 +90,7 @@ public class TenantBrandingController {
 		return ResponseEntity.ok(ApiResponse.ok("Tenant branding updated", response));
 	}
 
-	@PatchMapping("/tenants/{tenantId}/status")
+	@PatchMapping("/company/{tenantId}/status")
 	public ResponseEntity<ApiResponse<TenantBrandingResponse>> updateStatus(
 		@PathVariable UUID tenantId,
 		@Valid @RequestBody UpdateStatusRequest request,
@@ -100,7 +100,7 @@ public class TenantBrandingController {
 		return ResponseEntity.ok(ApiResponse.ok("Tenant branding status updated", response));
 	}
 
-	@DeleteMapping("/tenants/{tenantId}")
+	@DeleteMapping("/company/{tenantId}")
 	@PreAuthorize("hasRole('SUPER_ADMIN')")
 	public ResponseEntity<ApiResponse<Void>> deleteByTenantId(
 		@PathVariable UUID tenantId,

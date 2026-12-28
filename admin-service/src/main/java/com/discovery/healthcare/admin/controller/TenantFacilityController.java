@@ -32,7 +32,7 @@ import java.util.UUID;
  * REST endpoints for managing hospital facilities, clinics, and care locations per tenant.
  */
 @RestController
-@RequestMapping("/api/v1/admin/tenants/{tenantId}/facilities")
+@RequestMapping("/api/v1/admin/company/{tenantId}/facilities")
 @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
 @RequiredArgsConstructor
 public class TenantFacilityController {

@@ -18,6 +18,8 @@ public record PublicPortalBrandingResponse(
 	String primaryColor,
 	String secondaryColor,
 	String accentColor,
+	String themePreset,
+	ColorPaletteResponse colorPalette,
 	String customDomain,
 	String portalUrl,
 	String supportEmail,
