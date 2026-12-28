@@ -40,7 +40,7 @@ public class MigrationController {
 		return ResponseEntity.ok(ApiResponse.ok("Liquibase sync executed for platform and tenants", response));
 	}
 
-	@PostMapping("/tenants/{tenantId}/apply")
+	@PostMapping("/company/{tenantId}/apply")
 	public ResponseEntity<ApiResponse<TenantMigrationResponse>> applyForTenant(
 		@PathVariable UUID tenantId,
 		@RequestParam(defaultValue = "false") boolean force
@@ -66,7 +66,7 @@ public class MigrationController {
 		return ResponseEntity.ok(ApiResponse.ok("Migration history record fetched", record));
 	}
 
-	@GetMapping("/tenants/{tenantId}/history")
+	@GetMapping("/company/{tenantId}/history")
 	public ResponseEntity<ApiResponse<PageResponse<MigrationHistoryResponse>>> listTenantHistory(
 		@PathVariable UUID tenantId,
 		@RequestParam(required = false) MigrationStatus status,

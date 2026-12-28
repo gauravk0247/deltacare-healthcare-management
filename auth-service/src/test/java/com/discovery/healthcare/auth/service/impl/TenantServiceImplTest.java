@@ -99,11 +99,12 @@ class TenantServiceImplTest {
 		});
 		when(adminMigrationClient.provisionTenantSchema(tenantId, "mayo-clinic"))
 			.thenReturn(new TenantSchemaProvisionResult("tenant_mayo_clinic", "SUCCESS", 5, null));
-		when(adminBootstrapClient.bootstrapTenant(tenantId, "mayo-clinic"))
+		when(adminBootstrapClient.bootstrapTenant(tenantId, "mayo-clinic", null))
 			.thenReturn(new TenantBootstrapResult(
 				tenantId,
 				"mayo-clinic",
 				true,
+				new TenantBootstrapResult.BrandingSummary("CLINICAL_BLUE", "#0F4C81", "#1E88E5", "#00A896", java.util.Map.of()),
 				List.of(
 					new TenantBootstrapResult.PortalSummary("ADMIN", true, false, "Mayo Admin", "https://admin.mayo.org"),
 					new TenantBootstrapResult.PortalSummary("PROVIDER", true, false, "Mayo Provider", "https://provider.mayo.org"),
@@ -122,8 +123,63 @@ class TenantServiceImplTest {
 		assertEquals("SUCCESS", response.schemaMigrationStatus());
 		assertTrue(Boolean.TRUE.equals(response.brandingInitialized()));
 		assertEquals(3, response.portalsInitialized());
+		assertEquals("CLINICAL_BLUE", response.themePreset());
+		assertEquals("#0F4C81", response.primaryColor());
 		verify(adminMigrationClient).provisionTenantSchema(tenantId, "mayo-clinic");
-		verify(adminBootstrapClient).bootstrapTenant(tenantId, "mayo-clinic");
+		verify(adminBootstrapClient).bootstrapTenant(tenantId, "mayo-clinic", null);
+	}
+
+	@Test
+	void createTenant_forwardsSelectedColorPanelOptionsToAdminService() {
+		TenantServiceImpl service = new TenantServiceImpl(
+			tenantRepository,
+			keycloakIdentityService,
+			keycloakProperties,
+			serviceClientProperties,
+			adminMigrationClient,
+			adminBootstrapClient,
+			transactionTemplate,
+			new TenantMapper()
+		);
+
+		UUID tenantId = UUID.randomUUID();
+		Instant now = Instant.now();
+		when(tenantRepository.existsByTenantCodeIgnoreCase("moyo")).thenReturn(false);
+		when(tenantRepository.existsByDomainIgnoreCase("moyo.com")).thenReturn(false);
+		when(tenantRepository.saveAndFlush(any(Tenant.class))).thenAnswer(inv -> {
+			Tenant t = inv.getArgument(0);
+			t.setId(tenantId);
+			t.setCreatedAt(now);
+			t.setUpdatedAt(now);
+			return t;
+		});
+		AdminBootstrapClient.BootstrapBrandingPayload expectedPayload =
+			new AdminBootstrapClient.BootstrapBrandingPayload("EMERALD_HEALTH", "#0F766E", null, null, null, "Care for all");
+		when(adminMigrationClient.provisionTenantSchema(tenantId, "moyo"))
+			.thenReturn(new TenantSchemaProvisionResult("tenant_moyo", "SUCCESS", 5, null));
+		when(adminBootstrapClient.bootstrapTenant(tenantId, "moyo", expectedPayload))
+			.thenReturn(new TenantBootstrapResult(
+				tenantId,
+				"moyo",
+				true,
+				new TenantBootstrapResult.BrandingSummary("EMERALD_HEALTH", "#0F766E", "#14B8A6", "#F59E0B", java.util.Map.of("cssVariables", java.util.Map.of("--brand-primary", "#0F766E"))),
+				List.of(
+					new TenantBootstrapResult.PortalSummary("ADMIN", true, false, "Moyo Admin", "https://admin.moyo.com"),
+					new TenantBootstrapResult.PortalSummary("PROVIDER", true, false, "Moyo Provider", "https://provider.moyo.com"),
+					new TenantBootstrapResult.PortalSummary("PATIENT", true, true, "Moyo Patient", "https://patient.moyo.com")
+				),
+				null
+			));
+
+		TenantResponse response = service.createTenant(new CreateTenantRequest(
+			"moyo", "Moyo Hospital", "moyo.com", "1234567890", "CA", "admin@moyo.com",
+			"EMERALD_HEALTH", "#0F766E", null, null, null, "Care for all"
+		));
+
+		assertEquals("EMERALD_HEALTH", response.themePreset());
+		assertEquals("#0F766E", response.primaryColor());
+		assertEquals("#14B8A6", response.secondaryColor());
+		verify(adminBootstrapClient).bootstrapTenant(tenantId, "moyo", expectedPayload);
 	}
 
 	@Test
@@ -154,7 +210,7 @@ class TenantServiceImplTest {
 		));
 
 		verify(adminMigrationClient, never()).provisionTenantSchema(any(), any());
-		verify(adminBootstrapClient, never()).bootstrapTenant(any(), any());
+		verify(adminBootstrapClient, never()).bootstrapTenant(any(), any(), any());
 	}
 
 	@Test

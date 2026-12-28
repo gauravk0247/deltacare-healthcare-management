@@ -3,6 +3,7 @@ package com.discovery.healthcare.provider.dto.response;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.util.List;
+import java.util.Map;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record PortalBrandingInfo(
@@ -18,6 +19,8 @@ public record PortalBrandingInfo(
 	String primaryColor,
 	String secondaryColor,
 	String accentColor,
+	String themePreset,
+	Map<String, Object> colorPalette,
 	String customDomain,
 	String portalUrl,
 	String supportEmail,

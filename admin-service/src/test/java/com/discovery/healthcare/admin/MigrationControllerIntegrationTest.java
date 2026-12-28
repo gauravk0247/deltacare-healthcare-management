@@ -133,28 +133,28 @@ class MigrationControllerIntegrationTest {
 
 	@Test
 	void applyForSingleTenantValidatesTenantStateAndUuid() throws Exception {
-		mockMvc.perform(post("/api/v1/admin/migrations/tenants/{tenantId}/apply", activeTenantId).with(superAdminJwt()))
+		mockMvc.perform(post("/api/v1/admin/migrations/company/{tenantId}/apply", activeTenantId).with(superAdminJwt()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.success").value(true))
 			.andExpect(jsonPath("$.data.tenantId").value(activeTenantId.toString()))
 			.andExpect(jsonPath("$.data.status").value("UP_TO_DATE"));
 
-		mockMvc.perform(post("/api/v1/admin/migrations/tenants/{tenantId}/apply", inactiveTenantId).with(superAdminJwt()))
+		mockMvc.perform(post("/api/v1/admin/migrations/company/{tenantId}/apply", inactiveTenantId).with(superAdminJwt()))
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.success").value(false));
 
-		mockMvc.perform(post("/api/v1/admin/migrations/tenants/{tenantId}/apply", inactiveTenantId)
+		mockMvc.perform(post("/api/v1/admin/migrations/company/{tenantId}/apply", inactiveTenantId)
 				.param("force", "true")
 				.with(superAdminJwt()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.success").value(true))
 			.andExpect(jsonPath("$.data.tenantId").value(inactiveTenantId.toString()));
 
-		mockMvc.perform(post("/api/v1/admin/migrations/tenants/{tenantId}/apply", UUID.randomUUID()).with(superAdminJwt()))
+		mockMvc.perform(post("/api/v1/admin/migrations/company/{tenantId}/apply", UUID.randomUUID()).with(superAdminJwt()))
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.success").value(false));
 
-		mockMvc.perform(post("/api/v1/admin/migrations/tenants/not-a-uuid/apply").with(superAdminJwt()))
+		mockMvc.perform(post("/api/v1/admin/migrations/company/not-a-uuid/apply").with(superAdminJwt()))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.success").value(false));
 	}
@@ -204,7 +204,7 @@ class MigrationControllerIntegrationTest {
 			.andExpect(jsonPath("$.success").value(true))
 			.andExpect(jsonPath("$.data.totalElements").value(2));
 
-		mockMvc.perform(get("/api/v1/admin/migrations/tenants/{tenantId}/history", activeTenantId).with(superAdminJwt()))
+		mockMvc.perform(get("/api/v1/admin/migrations/company/{tenantId}/history", activeTenantId).with(superAdminJwt()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.success").value(true))
 			.andExpect(jsonPath("$.data.totalElements").value(1))

@@ -127,7 +127,7 @@ class AdminApiIntegrationTest {
 			.andExpect(status().isForbidden())
 			.andExpect(jsonPath("$.success").value(false));
 
-		mockMvc.perform(get("/api/v1/tenants")
+		mockMvc.perform(get("/api/v1/company")
 				.with(jwtFor("plat_admin1", TenantContext.PLATFORM_TENANT_ID, Role.ADMIN)))
 			.andExpect(status().isForbidden())
 			.andExpect(jsonPath("$.success").value(false));
@@ -460,12 +460,12 @@ class AdminApiIntegrationTest {
 			.andExpect(jsonPath("$.data.role").value("STAFF"));
 
 		// Tenant CRUD by SUPER_ADMIN
-		mockMvc.perform(get("/api/v1/tenants/id/{id}", mayoTenantId)
+		mockMvc.perform(get("/api/v1/company/id/{id}", mayoTenantId)
 				.with(jwtFor("superadmin", TenantContext.PLATFORM_TENANT_ID, Role.SUPER_ADMIN)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.tenantCode").value("mayo-clinic"));
 
-		mockMvc.perform(put("/api/v1/tenants/{id}", mayoTenantId)
+		mockMvc.perform(put("/api/v1/company/{id}", mayoTenantId)
 				.with(jwtFor("superadmin", TenantContext.PLATFORM_TENANT_ID, Role.SUPER_ADMIN))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -481,7 +481,7 @@ class AdminApiIntegrationTest {
 			.andExpect(jsonPath("$.data.organizationName").value("Mayo Clinic Enterprise"))
 			.andExpect(jsonPath("$.data.contactEmail").value("enterprise@mayo.org"));
 
-		mockMvc.perform(patch("/api/v1/tenants/{id}/status", mayoTenantId)
+		mockMvc.perform(patch("/api/v1/company/{id}/status", mayoTenantId)
 				.with(jwtFor("superadmin", TenantContext.PLATFORM_TENANT_ID, Role.SUPER_ADMIN))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""

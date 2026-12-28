@@ -25,6 +25,7 @@ public class TenantMapper {
 		TenantSchemaProvisionResult schemaResult,
 		TenantBootstrapResult bootstrapResult
 	) {
+		TenantBootstrapResult.BrandingSummary branding = bootstrapResult != null ? bootstrapResult.branding() : null;
 		return new TenantResponse(
 			tenant.getId(),
 			tenant.getTenantCode(),
@@ -41,7 +42,12 @@ public class TenantMapper {
 			schemaResult != null ? schemaResult.targetSchema() : null,
 			schemaResult != null ? schemaResult.status() : null,
 			bootstrapResult != null ? (bootstrapResult.brandingCreated() || bootstrapResult.errorMessage() == null) : null,
-			bootstrapResult != null && bootstrapResult.portals() != null ? bootstrapResult.portals().size() : null
+			bootstrapResult != null && bootstrapResult.portals() != null ? bootstrapResult.portals().size() : null,
+			branding != null ? branding.themePreset() : null,
+			branding != null ? branding.primaryColor() : null,
+			branding != null ? branding.secondaryColor() : null,
+			branding != null ? branding.accentColor() : null,
+			branding != null ? branding.colorPalette() : null
 		);
 	}
 }

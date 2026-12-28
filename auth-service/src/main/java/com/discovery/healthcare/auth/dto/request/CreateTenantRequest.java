@@ -6,7 +6,9 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Request payload to onboard a new US healthcare provider tenant organization.
+ * Request payload to onboard a new US healthcare provider tenant organization,
+ * optionally including white-label brand colors or a theme preset to auto-generate
+ * the tenant's portal color panel.
  */
 public record CreateTenantRequest(
 	@NotBlank(message = "Tenant code is required")
@@ -29,6 +31,34 @@ public record CreateTenantRequest(
 
 	@NotBlank(message = "Contact email is required")
 	@Email(message = "Contact email must be valid")
-	String contactEmail
+	String contactEmail,
+
+	@Size(max = 40, message = "Theme preset must not exceed 40 characters")
+	String themePreset,
+
+	@Pattern(regexp = "^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$", message = "Primary color must be a valid hex code (e.g., #0F766E)")
+	String primaryColor,
+
+	@Pattern(regexp = "^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$", message = "Secondary color must be a valid hex code")
+	String secondaryColor,
+
+	@Pattern(regexp = "^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$", message = "Accent color must be a valid hex code")
+	String accentColor,
+
+	@Size(max = 500)
+	String logoUrl,
+
+	@Size(max = 255)
+	String tagline
 ) {
+	public CreateTenantRequest(
+		String tenantCode,
+		String organizationName,
+		String domain,
+		String npiNumber,
+		String stateCode,
+		String contactEmail
+	) {
+		this(tenantCode, organizationName, domain, npiNumber, stateCode, contactEmail, null, null, null, null, null, null);
+	}
 }

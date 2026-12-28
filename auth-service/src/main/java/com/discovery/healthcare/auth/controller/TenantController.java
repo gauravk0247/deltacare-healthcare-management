@@ -28,7 +28,7 @@ import java.util.UUID;
  * SuperAdmin-only endpoints for onboarding and managing US healthcare provider tenants.
  */
 @RestController
-@RequestMapping("/api/v1/tenants")
+@RequestMapping("/api/v1/company")
 @PreAuthorize("hasRole('SUPER_ADMIN')")
 @RequiredArgsConstructor
 public class TenantController {

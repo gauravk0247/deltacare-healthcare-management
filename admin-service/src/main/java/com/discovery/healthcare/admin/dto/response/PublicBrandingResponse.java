@@ -16,6 +16,8 @@ public record PublicBrandingResponse(
 	String primaryColor,
 	String secondaryColor,
 	String accentColor,
+	String themePreset,
+	ColorPaletteResponse colorPalette,
 	String customDomain,
 	String supportEmail,
 	String supportPhone,

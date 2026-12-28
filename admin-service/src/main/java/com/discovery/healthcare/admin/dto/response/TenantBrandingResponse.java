@@ -19,6 +19,8 @@ public record TenantBrandingResponse(
 	String primaryColor,
 	String secondaryColor,
 	String accentColor,
+	String themePreset,
+	ColorPaletteResponse colorPalette,
 	String customDomain,
 	String adminPortalUrl,
 	String providerPortalUrl,

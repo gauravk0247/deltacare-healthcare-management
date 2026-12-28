@@ -131,7 +131,7 @@ class AdminPlatformApiIntegrationTest {
 			.andExpect(jsonPath("$.data.companyDisplayName").value("Mayo Clinic"));
 
 		// Invalid hex color fails validation
-		mockMvc.perform(put("/api/v1/admin/branding/tenants/{tenantId}", mayoId)
+		mockMvc.perform(put("/api/v1/admin/branding/company/{tenantId}", mayoId)
 				.with(superAdminJwt())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -144,7 +144,7 @@ class AdminPlatformApiIntegrationTest {
 			.andExpect(jsonPath("$.data.primaryColor").exists());
 
 		// SuperAdmin configures white-label branding for Mayo Clinic
-		mockMvc.perform(put("/api/v1/admin/branding/tenants/{tenantId}", mayoId)
+		mockMvc.perform(put("/api/v1/admin/branding/company/{tenantId}", mayoId)
 				.with(superAdminJwt())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -175,7 +175,7 @@ class AdminPlatformApiIntegrationTest {
 			.andExpect(jsonPath("$.data.primaryColor").value("#0A66C2"));
 
 		// Duplicate custom domain on Mercy Health returns 409 Conflict
-		mockMvc.perform(put("/api/v1/admin/branding/tenants/{tenantId}", mercyId)
+		mockMvc.perform(put("/api/v1/admin/branding/company/{tenantId}", mercyId)
 				.with(superAdminJwt())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -187,7 +187,7 @@ class AdminPlatformApiIntegrationTest {
 			.andExpect(status().isConflict());
 
 		// Patch branding as Mayo tenant ADMIN succeeds
-		mockMvc.perform(patch("/api/v1/admin/branding/tenants/{tenantId}", mayoId)
+		mockMvc.perform(patch("/api/v1/admin/branding/company/{tenantId}", mayoId)
 				.with(tenantAdminJwt("mayo-clinic"))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -200,16 +200,16 @@ class AdminPlatformApiIntegrationTest {
 			.andExpect(jsonPath("$.data.companyDisplayName").value("Mayo Care WhiteLabel"));
 
 		// Cross-tenant ADMIN access is forbidden
-		mockMvc.perform(get("/api/v1/admin/branding/tenants/{tenantId}", mercyId)
+		mockMvc.perform(get("/api/v1/admin/branding/company/{tenantId}", mercyId)
 				.with(tenantAdminJwt("mayo-clinic")))
 			.andExpect(status().isForbidden());
 
 		// Delete branding is SUPER_ADMIN only
-		mockMvc.perform(delete("/api/v1/admin/branding/tenants/{tenantId}", mayoId)
+		mockMvc.perform(delete("/api/v1/admin/branding/company/{tenantId}", mayoId)
 				.with(tenantAdminJwt("mayo-clinic")))
 			.andExpect(status().isForbidden());
 
-		mockMvc.perform(delete("/api/v1/admin/branding/tenants/{tenantId}", mayoId)
+		mockMvc.perform(delete("/api/v1/admin/branding/company/{tenantId}", mayoId)
 				.with(superAdminJwt()))
 			.andExpect(status().isOk());
 	}
@@ -217,13 +217,13 @@ class AdminPlatformApiIntegrationTest {
 	@Test
 	void portalsFacilitiesDirectoryAndDashboardEndpointsWorkEndToEnd() throws Exception {
 		// Initialize all 3 portals (ADMIN, PROVIDER, PATIENT)
-		mockMvc.perform(post("/api/v1/admin/tenants/{tenantId}/portals/initialize", mayoId)
+		mockMvc.perform(post("/api/v1/admin/company/{tenantId}/portals/initialize", mayoId)
 				.with(superAdminJwt()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data", hasSize(3)));
 
 		// Update PATIENT portal settings and modules
-		mockMvc.perform(put("/api/v1/admin/tenants/{tenantId}/portals/PATIENT", mayoId)
+		mockMvc.perform(put("/api/v1/admin/company/{tenantId}/portals/PATIENT", mayoId)
 				.with(tenantAdminJwt("mayo-clinic"))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -240,7 +240,7 @@ class AdminPlatformApiIntegrationTest {
 			.andExpect(jsonPath("$.data.enabledModules", hasSize(3)));
 
 		// Create facility for Mayo Clinic
-		String createBody = mockMvc.perform(post("/api/v1/admin/tenants/{tenantId}/facilities", mayoId)
+		String createBody = mockMvc.perform(post("/api/v1/admin/company/{tenantId}/facilities", mayoId)
 				.with(tenantAdminJwt("mayo-clinic"))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -265,7 +265,7 @@ class AdminPlatformApiIntegrationTest {
 		UUID facilityId = UUID.fromString(createdNode.path("data").path("id").asString());
 
 		// Duplicate facility code returns 409
-		mockMvc.perform(post("/api/v1/admin/tenants/{tenantId}/facilities", mayoId)
+		mockMvc.perform(post("/api/v1/admin/company/{tenantId}/facilities", mayoId)
 				.with(tenantAdminJwt("mayo-clinic"))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -278,11 +278,11 @@ class AdminPlatformApiIntegrationTest {
 			.andExpect(status().isConflict());
 
 		// Tenant directory & aggregated overview work
-		mockMvc.perform(get("/api/v1/admin/tenants").with(superAdminJwt()))
+		mockMvc.perform(get("/api/v1/admin/company").with(superAdminJwt()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.totalElements").value(2));
 
-		mockMvc.perform(get("/api/v1/admin/tenants/{tenantId}/overview", mayoId).with(superAdminJwt()))
+		mockMvc.perform(get("/api/v1/admin/company/{tenantId}/overview", mayoId).with(superAdminJwt()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.tenantCode").value("mayo-clinic"))
 			.andExpect(jsonPath("$.data.facilityCount").value(1))
@@ -299,23 +299,23 @@ class AdminPlatformApiIntegrationTest {
 			.andExpect(jsonPath("$.data.enabledPortalsByType.PATIENT").value(1));
 
 		// Soft-delete facility removes it from default listing
-		mockMvc.perform(delete("/api/v1/admin/tenants/{tenantId}/facilities/{facilityId}", mayoId, facilityId)
+		mockMvc.perform(delete("/api/v1/admin/company/{tenantId}/facilities/{facilityId}", mayoId, facilityId)
 				.with(tenantAdminJwt("mayo-clinic")))
 			.andExpect(status().isOk());
 
-		mockMvc.perform(get("/api/v1/admin/tenants/{tenantId}/facilities", mayoId)
+		mockMvc.perform(get("/api/v1/admin/company/{tenantId}/facilities", mayoId)
 				.with(tenantAdminJwt("mayo-clinic")))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.totalElements").value(0));
 
 		// Unauthenticated access to admin endpoint returns 401
-		mockMvc.perform(get("/api/v1/admin/tenants"))
+		mockMvc.perform(get("/api/v1/admin/company"))
 			.andExpect(status().isUnauthorized());
 	}
 
 	@Test
 	void bootstrapTenant_andResolvePublicPortal_succeedsIdempotently() throws Exception {
-		mockMvc.perform(post("/api/v1/admin/tenants/{tenantId}/bootstrap", mercyId)
+		mockMvc.perform(post("/api/v1/admin/company/{tenantId}/bootstrap", mercyId)
 				.with(superAdminJwt()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.tenantCode").value("mercy-health"))
@@ -326,7 +326,7 @@ class AdminPlatformApiIntegrationTest {
 			.andExpect(jsonPath("$.data.portals", hasSize(3)));
 
 		// Second call is idempotent
-		mockMvc.perform(post("/api/v1/admin/tenants/{tenantId}/bootstrap", mercyId)
+		mockMvc.perform(post("/api/v1/admin/company/{tenantId}/bootstrap", mercyId)
 				.with(superAdminJwt()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.brandingCreated").value(false))
@@ -348,6 +348,70 @@ class AdminPlatformApiIntegrationTest {
 				.param("tenantCode", "mercy-health"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.portalType").value("PATIENT"))
-			.andExpect(jsonPath("$.data.portal.allowSelfRegistration").value(true));
+			.andExpect(jsonPath("$.data.portal.allowSelfRegistration").value(true))
+			.andExpect(jsonPath("$.data.colorPalette.primary.shades.500").value("#0F4C81"))
+			.andExpect(jsonPath("$.data.colorPalette.cssVariables['--brand-primary']").value("#0F4C81"));
+	}
+
+	@Test
+	void colorPanelSelection_generatesPersistsAndServesThemeCssAcrossPortals() throws Exception {
+		// Theme presets endpoint exposes curated healthcare palettes
+		mockMvc.perform(get("/api/v1/public/branding/theme-presets"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data", hasSize(6)))
+			.andExpect(jsonPath("$.data[0].palette.cssVariables['--brand-primary']").exists());
+
+		// Preview endpoint generates a complete color panel from a single selected hex color
+		mockMvc.perform(get("/api/v1/public/branding/color-panel/preview")
+				.param("primaryColor", "#0F766E"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.primary.base").value("#0F766E"))
+			.andExpect(jsonPath("$.data.primary.contrastText").value("#FFFFFF"))
+			.andExpect(jsonPath("$.data.primary.shades.50").exists())
+			.andExpect(jsonPath("$.data.primary.shades.950").exists())
+			.andExpect(jsonPath("$.data.secondary.base").exists())
+			.andExpect(jsonPath("$.data.accent.base").exists())
+			.andExpect(jsonPath("$.data.surfaces.sidebarBackground").exists())
+			.andExpect(jsonPath("$.data.semantic.success").exists());
+
+		// Bootstrap Mayo Clinic with custom selected color panel
+		mockMvc.perform(post("/api/v1/admin/company/{tenantId}/bootstrap", mayoId)
+				.with(superAdminJwt())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{
+						"themePreset": "EMERALD_HEALTH",
+						"primaryColor": "#0D9488"
+					}
+					"""))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.brandingCreated").value(true))
+			.andExpect(jsonPath("$.data.branding.themePreset").value("EMERALD_HEALTH"))
+			.andExpect(jsonPath("$.data.branding.primaryColor").value("#0D9488"))
+			.andExpect(jsonPath("$.data.branding.colorPalette.primary.base").value("#0D9488"))
+			.andExpect(jsonPath("$.data.branding.colorPalette.secondary.base").value("#14B8A6"))
+			.andExpect(jsonPath("$.data.portals", hasSize(3)));
+
+		// Ready-to-load CSS stylesheet endpoint serves :root variables for portals
+		String css = mockMvc.perform(get("/api/v1/public/branding/company/{tenantCode}/theme.css", "mayo-clinic"))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+		org.junit.jupiter.api.Assertions.assertTrue(css.contains("--brand-primary: #0D9488;"));
+
+		// Patching with another preset regenerates the entire color panel
+		mockMvc.perform(patch("/api/v1/admin/branding/company/{tenantId}", mayoId)
+				.with(tenantAdminJwt("mayo-clinic"))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{
+						"themePreset": "BURGUNDY_CARE"
+					}
+					"""))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.themePreset").value("BURGUNDY_CARE"))
+			.andExpect(jsonPath("$.data.primaryColor").value("#881337"))
+			.andExpect(jsonPath("$.data.colorPalette.primary.shades.500").value("#881337"));
 	}
 }

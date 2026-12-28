@@ -115,7 +115,7 @@
   "item": [
     {
       "name": "auth-service",
-      "description": "Authentication, multi-tenant onboarding, admin account management, and user management service.\n\n- Direct port: `8081` (`{{authServiceUrl}}`)\n- Gateway base: `8082` (`{{gatewayServiceUrl}}`)\n- Active request base variable: `{{authBaseUrl}}`\n- Routes via gateway: `/api/v1/auth/**`, `/api/v1/tenants/**`, `/api/v1/admin/users/**`, `/api/v1/admin/admins/**`\n- Auth: OAuth2 Resource Server (Keycloak JWT Bearer token).",
+      "description": "Authentication, multi-tenant onboarding, admin account management, and user management service.\n\n- Direct port: `8081` (`{{authServiceUrl}}`)\n- Gateway base: `8082` (`{{gatewayServiceUrl}}`)\n- Active request base variable: `{{authBaseUrl}}`\n- Routes via gateway: `/api/v1/auth/**`, `/api/v1/company/**`, `/api/v1/admin/users/**`, `/api/v1/admin/admins/**`\n- Auth: OAuth2 Resource Server (Keycloak JWT Bearer token).",
       "item": [
         {
           "name": "Auth",
@@ -368,7 +368,7 @@
         },
         {
           "name": "Tenants",
-          "description": "SUPER_ADMIN-only endpoints for onboarding and managing US healthcare provider tenants (`/api/v1/tenants`).",
+          "description": "SUPER_ADMIN-only endpoints for onboarding and managing US healthcare provider tenants (`/api/v1/company`).",
           "item": [
             {
               "name": "Create Tenant (Onboard)",
@@ -387,14 +387,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{authBaseUrl}}/api/v1/tenants",
+                  "raw": "{{authBaseUrl}}/api/v1/company",
                   "host": [
                     "{{authBaseUrl}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "tenants"
+                    "company"
                   ]
                 },
                 "description": "Requires `ROLE_SUPER_ADMIN`. Onboards a new healthcare provider tenant and triggers schema provisioning in `admin-service` (when enabled).\n\nValidation rules:\n- `tenantCode`: required, 3-63 chars, `^[a-z0-9][a-z0-9-]{2,62}$`\n- `organizationName`: required, 2-200 chars\n- `domain`: required, 3-150 chars\n- `npiNumber`: optional, exactly 10 digits\n- `stateCode`: optional, 2 uppercase letters (e.g. `MN`, `TX`, `CA`)\n- `contactEmail`: required, valid email",
@@ -448,14 +448,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{authBaseUrl}}/api/v1/tenants",
+                  "raw": "{{authBaseUrl}}/api/v1/company",
                   "host": [
                     "{{authBaseUrl}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "tenants"
+                    "company"
                   ]
                 },
                 "description": "Requires `ROLE_SUPER_ADMIN`. Lists all registered tenants."
@@ -475,14 +475,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{authBaseUrl}}/api/v1/tenants/id/:id",
+                  "raw": "{{authBaseUrl}}/api/v1/company/id/:id",
                   "host": [
                     "{{authBaseUrl}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "tenants",
+                    "company",
                     "id",
                     ":id"
                   ],
@@ -511,14 +511,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{authBaseUrl}}/api/v1/tenants/:tenantCode",
+                  "raw": "{{authBaseUrl}}/api/v1/company/:tenantCode",
                   "host": [
                     "{{authBaseUrl}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "tenants",
+                    "company",
                     ":tenantCode"
                   ],
                   "variable": [
@@ -550,14 +550,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{authBaseUrl}}/api/v1/tenants/:id",
+                  "raw": "{{authBaseUrl}}/api/v1/company/:id",
                   "host": [
                     "{{authBaseUrl}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "tenants",
+                    "company",
                     ":id"
                   ],
                   "variable": [
@@ -598,14 +598,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{authBaseUrl}}/api/v1/tenants/:id/status",
+                  "raw": "{{authBaseUrl}}/api/v1/company/:id/status",
                   "host": [
                     "{{authBaseUrl}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "tenants",
+                    "company",
                     ":id",
                     "status"
                   ],
@@ -1665,7 +1665,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{adminBaseUrl}}/api/v1/admin/migrations/tenants/:tenantId/apply?force=false",
+                  "raw": "{{adminBaseUrl}}/api/v1/admin/migrations/company/:tenantId/apply?force=false",
                   "host": [
                     "{{adminBaseUrl}}"
                   ],
@@ -1674,7 +1674,7 @@
                     "v1",
                     "admin",
                     "migrations",
-                    "tenants",
+                    "company",
                     ":tenantId",
                     "apply"
                   ],
@@ -1825,7 +1825,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{adminBaseUrl}}/api/v1/admin/migrations/tenants/:tenantId/history?page=0&size=20",
+                  "raw": "{{adminBaseUrl}}/api/v1/admin/migrations/company/:tenantId/history?page=0&size=20",
                   "host": [
                     "{{adminBaseUrl}}"
                   ],
@@ -1834,7 +1834,7 @@
                     "v1",
                     "admin",
                     "migrations",
-                    "tenants",
+                    "company",
                     ":tenantId",
                     "history"
                   ],
@@ -2014,7 +2014,7 @@
     },
     {
       "name": "gateway-service",
-      "description": "API Gateway (Spring Cloud Gateway Server WebMVC) routing traffic to all microservices and propagating `X-Correlation-ID`.\n\n- Port: `8082` (`{{gatewayServiceUrl}}`)\n- Configured routes:\n  - `/api/v1/auth/**`, `/api/v1/tenants/**`, `/api/v1/admin/users/**`, `/api/v1/admin/admins/**` → `lb://auth-service`\n  - `/api/v1/admin/migrations/**` → `lb://admin-service`\n  - `/api/v1/integrations/**` → `lb://partner-integration-service`\n  - `/api/v1/patients/**` → `lb://patient-service` (controllers not implemented yet)\n  - `/api/v1/providers/**` → `lb://provider-service` (controllers not implemented yet)",
+      "description": "API Gateway (Spring Cloud Gateway Server WebMVC) routing traffic to all microservices and propagating `X-Correlation-ID`.\n\n- Port: `8082` (`{{gatewayServiceUrl}}`)\n- Configured routes:\n  - `/api/v1/auth/**`, `/api/v1/company/**`, `/api/v1/admin/users/**`, `/api/v1/admin/admins/**` → `lb://auth-service`\n  - `/api/v1/admin/migrations/**` → `lb://admin-service`\n  - `/api/v1/integrations/**` → `lb://partner-integration-service`\n  - `/api/v1/patients/**` → `lb://patient-service` (controllers not implemented yet)\n  - `/api/v1/providers/**` → `lb://provider-service` (controllers not implemented yet)",
       "item": [
         {
           "name": "Health",

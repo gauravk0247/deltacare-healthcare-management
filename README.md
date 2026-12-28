@@ -74,8 +74,8 @@ flowchart LR
 | --- | :---: | --- | --- |
 | `discovery-service` | `8761` | Direct (`http://localhost:8761`) | Eureka service registry |
 | `gateway-service` | `8082` | Entry point (`/actuator/**`) | Unified API Gateway & load-balanced routing |
-| `auth-service` | `8081` | `/api/v1/auth/**`, `/api/v1/tenants/**`, `/api/v1/admin/users/**`, `/api/v1/admin/admins/**` | Authentication, Keycloak sync, tenant onboarding, admin & user management |
-| `admin-service` | `8085` | `/api/v1/admin/migrations/**`, `/api/v1/admin/branding/**`, `/api/v1/admin/tenants/**`, `/api/v1/admin/dashboard/**`, `/api/v1/public/branding/**` | Centralized Liquibase migrations, white-label branding, portals, facilities, directory, dashboard |
+| `auth-service` | `8081` | `/api/v1/auth/**`, `/api/v1/company/**`, `/api/v1/admin/users/**`, `/api/v1/admin/admins/**` | Authentication, Keycloak sync, tenant onboarding, admin & user management |
+| `admin-service` | `8085` | `/api/v1/admin/migrations/**`, `/api/v1/admin/branding/**`, `/api/v1/admin/company/**`, `/api/v1/admin/dashboard/**`, `/api/v1/public/branding/**` | Centralized Liquibase migrations, white-label branding, portals, facilities, directory, dashboard |
 | `provider-service` | `8083` | `/api/v1/providers/**`, `/api/v1/public/providers/**` | Provider profiles, weekly availability, portal context, public directory |
 | `patient-service` | `8084` | `/api/v1/patients/**` | Patient profiles, MRN records, appointments, portal context |
 | `partner-integration-service` | `8086` | `/api/v1/integrations/**` | Third-party partner integration registry & providers |
@@ -118,18 +118,18 @@ All application endpoints are routed through `gateway-service` on `http://localh
 
 - **Authentication & Tenants (`auth-service`)**
   - `/api/v1/auth` — `POST /login`, `POST /register/patient`, `POST /refresh`, `POST /logout`, `GET /me`
-  - `/api/v1/tenants` — Tenant creation, listing, lookup by ID or code, update, status toggle
+  - `/api/v1/company` — Tenant creation, listing, lookup by ID or code, update, status toggle
   - `/api/v1/admin/admins` — Admin account CRUD, status toggle, password update, soft delete
   - `/api/v1/admin/users` — User account CRUD, status toggle, password update, soft delete
 - **Administration, White-Label & Migrations (`admin-service`)**
   - `/api/v1/admin/dashboard/summary` — Admin dashboard summary
-  - `/api/v1/admin/migrations` — `POST /apply-all`, `POST /tenants/{tenantId}/apply`, migration history lookup
+  - `/api/v1/admin/migrations` — `POST /apply-all`, `POST /company/{tenantId}/apply`, migration history lookup
   - `/api/v1/admin/branding` — Tenant branding CRUD & status management
-  - `/api/v1/admin/tenants` — Tenant directory & overview endpoints
-  - `/api/v1/admin/tenants/{tenantId}/bootstrap` — Tenant portal bootstrap
-  - `/api/v1/admin/tenants/{tenantId}/facilities` — Tenant facility CRUD & status management
-  - `/api/v1/admin/tenants/{tenantId}/portals` — Portal configuration CRUD, status toggle & initialization
-  - `/api/v1/public/branding` — Public branding & portal resolution (`/resolve`, `/resolve-portal`, `/tenants/{tenantCode}`)
+  - `/api/v1/admin/company` — Tenant directory & overview endpoints
+  - `/api/v1/admin/company/{tenantId}/bootstrap` — Tenant portal bootstrap
+  - `/api/v1/admin/company/{tenantId}/facilities` — Tenant facility CRUD & status management
+  - `/api/v1/admin/company/{tenantId}/portals` — Portal configuration CRUD, status toggle & initialization
+  - `/api/v1/public/branding` — Public branding & portal resolution (`/resolve`, `/resolve-portal`, `/company/{tenantCode}`)
 - **Providers (`provider-service`)**
   - `/api/v1/providers` — Portal context, dashboard summary, provider CRUD, `/me` self-service, status toggle, soft delete, weekly availability management
   - `/api/v1/public/providers` — Public provider listing

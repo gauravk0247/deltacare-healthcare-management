@@ -5,3 +5,6 @@ databaseChangeLog:
   - include:
       file: 002-create-whitelabel-and-portal-tables.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 003-add-theme-palette-to-tenant-branding.yaml
+      relativeToChangelogFile: true
