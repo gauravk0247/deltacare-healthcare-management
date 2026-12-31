@@ -1,5 +1,6 @@
 package com.discovery.healthcare.auth.dto.request;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -7,8 +8,8 @@ import jakarta.validation.constraints.Size;
 
 /**
  * Request payload to onboard a new US healthcare provider tenant organization,
- * optionally including white-label brand colors or a theme preset to auto-generate
- * the tenant's portal color panel.
+ * optionally including white-label brand colors/theme preset and an initial tenant
+ * {@code ADMIN} user (whose password can be omitted to send a set-password invite email).
  */
 public record CreateTenantRequest(
 	@NotBlank(message = "Tenant code is required")
@@ -49,7 +50,10 @@ public record CreateTenantRequest(
 	String logoUrl,
 
 	@Size(max = 255)
-	String tagline
+	String tagline,
+
+	@Valid
+	InitialAdminRequest initialAdmin
 ) {
 	public CreateTenantRequest(
 		String tenantCode,
@@ -59,6 +63,48 @@ public record CreateTenantRequest(
 		String stateCode,
 		String contactEmail
 	) {
-		this(tenantCode, organizationName, domain, npiNumber, stateCode, contactEmail, null, null, null, null, null, null);
+		this(tenantCode, organizationName, domain, npiNumber, stateCode, contactEmail, null, null, null, null, null, null, null);
+	}
+
+	public CreateTenantRequest(
+		String tenantCode,
+		String organizationName,
+		String domain,
+		String npiNumber,
+		String stateCode,
+		String contactEmail,
+		String themePreset,
+		String primaryColor,
+		String secondaryColor,
+		String accentColor,
+		String logoUrl,
+		String tagline
+	) {
+		this(tenantCode, organizationName, domain, npiNumber, stateCode, contactEmail, themePreset, primaryColor, secondaryColor, accentColor, logoUrl, tagline, null);
+	}
+
+	/**
+	 * Optional initial organization {@code ADMIN} account created during company onboarding.
+	 * When {@code password} is omitted, an invitation email with a set-password link is sent.
+	 */
+	public record InitialAdminRequest(
+		@NotBlank(message = "Initial admin username is required")
+		@Size(min = 3, max = 100, message = "Username must be between 3 and 100 characters")
+		String username,
+
+		@NotBlank(message = "Initial admin email is required")
+		@Email(message = "Initial admin email must be valid")
+		@Size(max = 150)
+		String email,
+
+		@Size(min = 8, max = 100, message = "Password must be between 8 and 100 characters")
+		String password,
+
+		@NotBlank(message = "Initial admin full name is required")
+		@Size(min = 2, max = 150)
+		String fullName,
+
+		Boolean sendInviteEmail
+	) {
 	}
 }

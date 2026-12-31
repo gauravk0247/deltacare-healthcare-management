@@ -5,6 +5,7 @@ import com.discovery.healthcare.patient.dto.request.CreatePatientRequest;
 import com.discovery.healthcare.patient.dto.request.UpdateAppointmentStatusRequest;
 import com.discovery.healthcare.patient.dto.request.UpdatePatientRequest;
 import com.discovery.healthcare.patient.dto.response.AppointmentResponse;
+import com.discovery.healthcare.patient.dto.response.InviteActionResponse;
 import com.discovery.healthcare.patient.dto.response.PageResponse;
 import com.discovery.healthcare.patient.dto.response.PatientDashboardSummaryResponse;
 import com.discovery.healthcare.patient.dto.response.PatientPortalContextResponse;
@@ -43,6 +44,8 @@ public interface PatientService {
 	PatientResponse updatePatient(UUID id, UpdatePatientRequest request, String tenantId, Authentication authentication);
 
 	PatientResponse updateStatus(UUID id, boolean enabled, String tenantId, Authentication authentication);
+
+	InviteActionResponse resendPatientInvite(UUID id, String tenantId, Authentication authentication);
 
 	void deletePatient(UUID id, String tenantId, Authentication authentication);
 

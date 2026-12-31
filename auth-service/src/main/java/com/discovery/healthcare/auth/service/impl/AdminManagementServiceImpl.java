@@ -3,14 +3,17 @@ package com.discovery.healthcare.auth.service.impl;
 import com.discovery.healthcare.auth.config.KeycloakProperties;
 import com.discovery.healthcare.auth.dto.request.CreateAdminAccountRequest;
 import com.discovery.healthcare.auth.dto.request.CreateAdminRequest;
+import com.discovery.healthcare.auth.dto.request.CreatePatientAccountRequest;
 import com.discovery.healthcare.auth.dto.request.PatchAdminRequest;
 import com.discovery.healthcare.auth.dto.request.PatchUserRequest;
 import com.discovery.healthcare.auth.dto.request.ResetPasswordRequest;
 import com.discovery.healthcare.auth.dto.request.UpdateAdminRequest;
 import com.discovery.healthcare.auth.dto.request.UpdateAdminStatusRequest;
 import com.discovery.healthcare.auth.dto.request.UpdateUserRequest;
+import com.discovery.healthcare.auth.dto.response.InviteActionResponse;
 import com.discovery.healthcare.auth.dto.response.PageResponse;
 import com.discovery.healthcare.auth.dto.response.UserResponse;
+import com.discovery.healthcare.auth.entity.PortalType;
 import com.discovery.healthcare.auth.entity.Role;
 import com.discovery.healthcare.auth.entity.Tenant;
 import com.discovery.healthcare.auth.entity.UserAccount;
@@ -19,12 +22,15 @@ import com.discovery.healthcare.auth.exception.ForbiddenOperationException;
 import com.discovery.healthcare.auth.exception.ResourceNotFoundException;
 import com.discovery.healthcare.auth.mapper.UserMapper;
 import com.discovery.healthcare.auth.repository.AdminQueryRepository;
+import com.discovery.healthcare.auth.repository.PasswordActionTokenRepository;
 import com.discovery.healthcare.auth.repository.TenantRepository;
 import com.discovery.healthcare.auth.repository.UserAccountRepository;
 import com.discovery.healthcare.auth.service.AdminManagementService;
 import com.discovery.healthcare.auth.service.KeycloakIdentityService;
+import com.discovery.healthcare.auth.service.PasswordTokenService;
 import com.discovery.healthcare.auth.tenant.TenantContext;
 import com.discovery.healthcare.auth.tenant.TenantTransactionExecutor;
+import com.discovery.healthcare.auth.util.PasswordGenerator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -51,9 +57,11 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 	private final UserAccountRepository userAccountRepository;
 	private final TenantRepository tenantRepository;
 	private final AdminQueryRepository adminQueryRepository;
+	private final PasswordActionTokenRepository passwordActionTokenRepository;
 	private final TenantTransactionExecutor tenantTx;
 	private final KeycloakIdentityService keycloakIdentityService;
 	private final KeycloakProperties keycloakProperties;
+	private final PasswordTokenService passwordTokenService;
 	private final PasswordEncoder passwordEncoder;
 	private final UserMapper userMapper;
 
@@ -85,8 +93,13 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 		);
 
 		String keycloakOrgId = tenant != null ? tenant.getKeycloakOrgId() : null;
+		boolean hasExplicitPassword = request.password() != null && !request.password().isBlank();
+		boolean sendInvite = request.sendInviteEmail() != null ? request.sendInviteEmail() : !hasExplicitPassword;
+		String rawPassword = hasExplicitPassword ? request.password() : PasswordGenerator.generatePlaceholderPassword();
+		boolean passwordSet = hasExplicitPassword;
+		boolean emailVerified = hasExplicitPassword;
 
-		return tenantTx.write(targetTenant, () -> {
+		UserAccount savedAccount = tenantTx.write(targetTenant, () -> {
 			String username = request.username().trim();
 			String email = request.email().trim().toLowerCase(Locale.ROOT);
 			String fullName = request.fullName().trim();
@@ -100,15 +113,26 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 
 			String keycloakUserId = null;
 			if (keycloakProperties.enabled()) {
-				keycloakUserId = keycloakIdentityService.createUser(
-					targetTenant,
-					keycloakOrgId,
-					username,
-					email,
-					fullName,
-					request.password(),
-					targetRole
-				);
+				keycloakUserId = emailVerified
+					? keycloakIdentityService.createUser(
+						targetTenant,
+						keycloakOrgId,
+						username,
+						email,
+						fullName,
+						rawPassword,
+						targetRole
+					)
+					: keycloakIdentityService.createUser(
+						targetTenant,
+						keycloakOrgId,
+						username,
+						email,
+						fullName,
+						rawPassword,
+						targetRole,
+						false
+					);
 			}
 
 			try {
@@ -117,15 +141,16 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 					.keycloakUserId(keycloakUserId)
 					.username(username)
 					.email(email)
-					.passwordHash(passwordEncoder.encode(request.password()))
+					.passwordHash(passwordEncoder.encode(rawPassword))
 					.fullName(fullName)
 					.role(targetRole)
 					.enabled(true)
+					.passwordSet(passwordSet)
+					.emailVerified(emailVerified)
 					.createdBy(actorAccount.getId())
 					.build();
 
-				UserAccount saved = userAccountRepository.save(newAccount);
-				return userMapper.toResponse(saved);
+				return userAccountRepository.save(newAccount);
 			} catch (RuntimeException ex) {
 				if (keycloakProperties.enabled() && keycloakUserId != null) {
 					keycloakIdentityService.deleteUser(keycloakUserId);
@@ -133,6 +158,20 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 				throw ex;
 			}
 		});
+
+		if (sendInvite && savedAccount != null) {
+			boolean sent = tenantTx.write(targetTenant, () -> passwordTokenService.sendSetPasswordInvite(savedAccount));
+			if (Boolean.TRUE.equals(sent)) {
+				Instant inviteNow = Instant.now();
+				UserAccount updated = tenantTx.write(targetTenant, () -> {
+					savedAccount.setInviteSentAt(inviteNow);
+					return userAccountRepository.save(savedAccount);
+				});
+				return userMapper.toResponse(updated);
+			}
+		}
+
+		return userMapper.toResponse(savedAccount);
 	}
 
 	@Override
@@ -223,8 +262,47 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 	}
 
 	@Override
+	public InviteActionResponse resendUserInvite(UUID id, String tenantId, Authentication actor) {
+		return applyResendInvite(id, tenantId, actor, false, false);
+	}
+
+	@Override
 	public void deleteUser(UUID id, String tenantId, Authentication actor) {
 		applyDelete(id, tenantId, actor, false);
+	}
+
+	// ---- Scoped patient provisioning (/api/v1/users/patients) ----
+
+	@Override
+	public UserResponse provisionPatientAccount(CreatePatientAccountRequest request, Authentication actor) {
+		boolean isSuperAdmin = hasRole(actor, Role.SUPER_ADMIN);
+		String targetTenant = resolveTargetTenant(request.tenantId(), isSuperAdmin);
+		String email = request.email().trim().toLowerCase(Locale.ROOT);
+		String resolvedUsername;
+		if (request.username() != null && !request.username().isBlank()) {
+			resolvedUsername = request.username().trim();
+		} else {
+			resolvedUsername = tenantTx.read(targetTenant, () -> deriveUsernameFromEmail(email));
+		}
+
+		boolean hasPassword = request.password() != null && !request.password().isBlank();
+		Boolean sendInvite = request.sendInviteEmail() != null ? request.sendInviteEmail() : !hasPassword;
+
+		CreateAdminRequest userRequest = new CreateAdminRequest(
+			resolvedUsername,
+			email,
+			request.password(),
+			request.fullName(),
+			Role.PATIENT,
+			targetTenant,
+			sendInvite
+		);
+		return createUser(userRequest, actor);
+	}
+
+	@Override
+	public InviteActionResponse resendPatientInvite(UUID id, String tenantId, Authentication actor) {
+		return applyResendInvite(id, tenantId, actor, false, true);
 	}
 
 	// ---- Dedicated admin management (/api/v1/admin/admins) ----
@@ -237,7 +315,8 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 			request.password(),
 			request.fullName(),
 			Role.ADMIN,
-			request.tenantId()
+			request.tenantId(),
+			request.sendInviteEmail()
 		);
 		return createUser(userRequest, actor);
 	}
@@ -369,6 +448,11 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 	}
 
 	@Override
+	public InviteActionResponse resendAdminInvite(UUID id, String tenantId, Authentication actor) {
+		return applyResendInvite(id, tenantId, actor, true, false);
+	}
+
+	@Override
 	public void deleteAdmin(UUID id, String tenantId, Authentication actor) {
 		applyDelete(id, tenantId, actor, true);
 	}
@@ -472,10 +556,79 @@ public class AdminManagementServiceImpl implements AdminManagementService {
 
 			if (keycloakProperties.enabled()) {
 				keycloakIdentityService.resetPassword(target.getKeycloakUserId(), request.newPassword());
+				keycloakIdentityService.updateEmailVerified(target.getKeycloakUserId(), true);
 			}
+			Instant now = Instant.now();
 			target.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+			target.setPasswordSet(true);
+			target.setEmailVerified(true);
+			target.setPasswordChangedAt(now);
 			userAccountRepository.save(target);
+			passwordActionTokenRepository.invalidateAllOpenTokensByUser(target.getId(), now);
 		});
+	}
+
+	private InviteActionResponse applyResendInvite(
+		UUID id,
+		String tenantId,
+		Authentication actor,
+		boolean adminOnly,
+		boolean patientOnly
+	) {
+		boolean isSuperAdmin = hasRole(actor, Role.SUPER_ADMIN);
+		String notFoundMsg = (adminOnly ? "Admin not found: " : (patientOnly ? "Patient user not found: " : "User not found: ")) + id;
+		String targetTenant = resolveTargetTenantForLookup(id, tenantId, isSuperAdmin, notFoundMsg);
+
+		return tenantTx.write(targetTenant, () -> {
+			UserAccount target = userAccountRepository.findByIdAndDeletedFalse(id)
+				.orElseThrow(() -> new ResourceNotFoundException(notFoundMsg));
+
+			if (adminOnly) {
+				validateAdminEndpointTarget(target, id);
+			}
+			if (patientOnly && target.getRole() != Role.PATIENT) {
+				throw new ForbiddenOperationException("Clinical staff can only resend invitations for PATIENT accounts");
+			}
+			if (target.getRole() == Role.SUPER_ADMIN) {
+				throw new ForbiddenOperationException("The singleton SUPER_ADMIN account cannot receive invite emails");
+			}
+			if (!target.isEnabled()) {
+				throw new ForbiddenOperationException("Cannot send invitation email to a disabled user account");
+			}
+
+			boolean emailSent = passwordTokenService.sendSetPasswordInvite(target);
+			Instant sentAt = emailSent ? Instant.now() : target.getInviteSentAt();
+			if (emailSent) {
+				target.setInviteSentAt(sentAt);
+				userAccountRepository.save(target);
+			}
+
+			PortalType portalType = passwordTokenService.resolvePortalForRole(target.getRole());
+			String message = emailSent
+				? "Invitation email sent successfully"
+				: "Invitation token generated, but email delivery is disabled or SMTP is unreachable";
+			return new InviteActionResponse(
+				target.getId(),
+				target.getUsername(),
+				target.getEmail(),
+				portalType,
+				emailSent,
+				sentAt,
+				message
+			);
+		});
+	}
+
+	private String deriveUsernameFromEmail(String email) {
+		String localPart = email.contains("@") ? email.substring(0, email.indexOf('@')) : email;
+		String cleaned = localPart.replaceAll("[^a-zA-Z0-9._-]", "").toLowerCase(Locale.ROOT);
+		if (cleaned.length() < 3) {
+			cleaned = cleaned + "_" + UUID.randomUUID().toString().substring(0, 6);
+		}
+		if (!userAccountRepository.existsByUsernameIgnoreCase(cleaned)) {
+			return cleaned;
+		}
+		return cleaned + "_" + UUID.randomUUID().toString().substring(0, 4);
 	}
 
 	private void applyDelete(UUID id, String tenantId, Authentication actor, boolean adminOnly) {

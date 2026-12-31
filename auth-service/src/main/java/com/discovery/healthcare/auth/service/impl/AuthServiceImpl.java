@@ -3,11 +3,15 @@ package com.discovery.healthcare.auth.service.impl;
 import com.discovery.healthcare.auth.client.AdminBootstrapClient;
 import com.discovery.healthcare.auth.client.feign.AdminPublicBrandingFeignClient;
 import com.discovery.healthcare.auth.config.KeycloakProperties;
+import com.discovery.healthcare.auth.dto.request.ForgotPasswordRequest;
 import com.discovery.healthcare.auth.dto.request.LoginRequest;
 import com.discovery.healthcare.auth.dto.request.PatientRegistrationRequest;
 import com.discovery.healthcare.auth.dto.request.RefreshTokenRequest;
+import com.discovery.healthcare.auth.dto.request.SetPasswordRequest;
 import com.discovery.healthcare.auth.dto.response.AuthTokenResponse;
+import com.discovery.healthcare.auth.dto.response.PasswordTokenValidationResponse;
 import com.discovery.healthcare.auth.dto.response.UserResponse;
+import com.discovery.healthcare.auth.entity.PasswordActionToken;
 import com.discovery.healthcare.auth.entity.PortalType;
 import com.discovery.healthcare.auth.entity.Role;
 import com.discovery.healthcare.auth.entity.Tenant;
@@ -17,36 +21,46 @@ import com.discovery.healthcare.auth.exception.ForbiddenOperationException;
 import com.discovery.healthcare.auth.exception.ResourceNotFoundException;
 import com.discovery.healthcare.auth.exception.UnauthorizedException;
 import com.discovery.healthcare.auth.mapper.UserMapper;
+import com.discovery.healthcare.auth.repository.PasswordActionTokenQueryRepository;
+import com.discovery.healthcare.auth.repository.PasswordActionTokenRepository;
 import com.discovery.healthcare.auth.repository.TenantRepository;
 import com.discovery.healthcare.auth.repository.UserAccountRepository;
 import com.discovery.healthcare.auth.service.AuthService;
 import com.discovery.healthcare.auth.service.KeycloakIdentityService;
+import com.discovery.healthcare.auth.service.PasswordTokenService;
 import com.discovery.healthcare.auth.tenant.TenantContext;
 import com.discovery.healthcare.auth.tenant.TenantTransactionExecutor;
+import com.discovery.healthcare.auth.util.PasswordGenerator;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
 
 /**
  * Multi-tenant implementation of {@link AuthService} combining PostgreSQL tenant-isolated
- * user state with Keycloak OIDC tokens and white-label portal validation.
+ * user state with Keycloak OIDC tokens, email set/reset password flows, and white-label portal validation.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
 	private final UserAccountRepository userAccountRepository;
 	private final TenantRepository tenantRepository;
+	private final PasswordActionTokenRepository passwordActionTokenRepository;
+	private final PasswordActionTokenQueryRepository passwordActionTokenQueryRepository;
 	private final TenantTransactionExecutor tenantTx;
 	private final KeycloakIdentityService keycloakIdentityService;
 	private final KeycloakProperties keycloakProperties;
 	private final AdminBootstrapClient adminBootstrapClient;
+	private final PasswordTokenService passwordTokenService;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtDecoder jwtDecoder;
 	private final UserMapper userMapper;
@@ -69,6 +83,12 @@ public class AuthServiceImpl implements AuthService {
 
 			if (!account.isEnabled()) {
 				throw new ForbiddenOperationException("User account is disabled");
+			}
+
+			if (!account.isPasswordSet()) {
+				throw new ForbiddenOperationException(
+					"Password has not been set yet. Please use the invitation link sent to your email or ask your administrator to resend the invite."
+				);
 			}
 
 			if (!passwordEncoder.matches(request.password(), account.getPasswordHash())) {
@@ -200,6 +220,125 @@ public class AuthServiceImpl implements AuthService {
 		UserAccount account = userAccountRepository.findByUsernameIgnoreCaseAndDeletedFalse(username)
 			.orElseThrow(() -> new ResourceNotFoundException("User account not found: " + username));
 		return userMapper.toResponse(account);
+	}
+
+	@Override
+	public void forgotPassword(ForgotPasswordRequest request) {
+		String targetTenant;
+		try {
+			targetTenant = resolveTenantCode(request.tenantId(), request.domain());
+		} catch (ResourceNotFoundException ex) {
+			// Avoid leaking whether a tenant/domain exists on a public forgot-password endpoint
+			log.info("Forgot-password requested for unknown tenant/domain; returning generic response");
+			return;
+		}
+
+		if (!TenantContext.PLATFORM_TENANT_ID.equals(targetTenant)) {
+			Optional<Tenant> tenantOpt = tenantRepository.findByTenantCodeIgnoreCase(targetTenant);
+			if (tenantOpt.isEmpty() || !tenantOpt.get().isActive()) {
+				return;
+			}
+		}
+
+		String identifier = request.usernameOrEmail().trim();
+		tenantTx.writeVoid(targetTenant, () -> {
+			Optional<UserAccount> userOpt = userAccountRepository.findActiveByUsernameOrEmail(identifier, identifier);
+			if (userOpt.isEmpty()) {
+				return;
+			}
+			UserAccount user = userOpt.get();
+			if (!user.isEnabled()) {
+				return;
+			}
+			if (request.portalType() != null && !request.portalType().allowsRole(user.getRole())) {
+				return;
+			}
+			passwordTokenService.sendPasswordReset(user, request.portalType());
+		});
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public PasswordTokenValidationResponse validatePasswordToken(String rawToken) {
+		if (rawToken == null || rawToken.isBlank()) {
+			return PasswordTokenValidationResponse.invalid("Token is required");
+		}
+		String tokenHash = PasswordGenerator.sha256Hex(rawToken.trim());
+		Optional<PasswordActionToken> tokenOpt = passwordActionTokenQueryRepository.findByTokenHashCrossTenant(tokenHash);
+		if (tokenOpt.isEmpty()) {
+			return PasswordTokenValidationResponse.invalid("Invalid password link");
+		}
+		PasswordActionToken token = tokenOpt.get();
+		if (token.isUsed()) {
+			return PasswordTokenValidationResponse.invalid("This link has already been used");
+		}
+		if (token.isExpired(Instant.now())) {
+			return PasswordTokenValidationResponse.invalid("This link has expired. Please request a new link.");
+		}
+
+		return tenantTx.read(token.getTenantId(), () -> {
+			Optional<UserAccount> userOpt = userAccountRepository.findByIdAndDeletedFalse(token.getUserId());
+			if (userOpt.isEmpty() || !userOpt.get().isEnabled()) {
+				return PasswordTokenValidationResponse.invalid("Account is no longer active");
+			}
+			UserAccount user = userOpt.get();
+			return new PasswordTokenValidationResponse(
+				true,
+				null,
+				token.getActionType(),
+				token.getPortalType(),
+				user.getTenantId(),
+				user.getUsername(),
+				PasswordGenerator.maskEmail(user.getEmail()),
+				token.getExpiresAt()
+			);
+		});
+	}
+
+	@Override
+	public void setPasswordWithToken(SetPasswordRequest request) {
+		if (request.confirmPassword() != null && !request.confirmPassword().isBlank()
+			&& !request.newPassword().equals(request.confirmPassword())) {
+			throw new IllegalArgumentException("Passwords do not match");
+		}
+
+		String tokenHash = PasswordGenerator.sha256Hex(request.token().trim());
+		PasswordActionToken token = passwordActionTokenQueryRepository.findByTokenHashCrossTenant(tokenHash)
+			.orElseThrow(() -> new IllegalArgumentException("Invalid password link"));
+
+		Instant now = Instant.now();
+		if (token.isUsed()) {
+			throw new IllegalArgumentException("This password link has already been used");
+		}
+		if (token.isExpired(now)) {
+			throw new IllegalArgumentException("This password link has expired. Please request a new link.");
+		}
+
+		UserAccount updatedUser = tenantTx.write(token.getTenantId(), () -> {
+			UserAccount user = userAccountRepository.findByIdAndDeletedFalse(token.getUserId())
+				.orElseThrow(() -> new ResourceNotFoundException("Account not found for token"));
+			if (!user.isEnabled()) {
+				throw new ForbiddenOperationException("User account is disabled");
+			}
+
+			if (keycloakProperties.enabled()) {
+				keycloakIdentityService.resetPassword(user.getKeycloakUserId(), request.newPassword());
+				keycloakIdentityService.updateEmailVerified(user.getKeycloakUserId(), true);
+			}
+
+			user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+			user.setPasswordSet(true);
+			user.setEmailVerified(true);
+			user.setPasswordChangedAt(now);
+			UserAccount saved = userAccountRepository.save(user);
+
+			passwordActionTokenRepository.invalidateAllOpenTokensByUser(user.getId(), now);
+			return saved;
+		});
+
+		if (updatedUser != null) {
+			passwordTokenService.sendPasswordChangedConfirmation(updatedUser, token.getPortalType());
+		}
 	}
 
 	private String resolveTenantCode(String tenantId, String domain) {

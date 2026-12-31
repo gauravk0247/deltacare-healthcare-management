@@ -6,6 +6,7 @@ import com.discovery.healthcare.auth.dto.request.ResetPasswordRequest;
 import com.discovery.healthcare.auth.dto.request.UpdateAdminStatusRequest;
 import com.discovery.healthcare.auth.dto.request.UpdateUserRequest;
 import com.discovery.healthcare.auth.dto.response.ApiResponse;
+import com.discovery.healthcare.auth.dto.response.InviteActionResponse;
 import com.discovery.healthcare.auth.dto.response.UserResponse;
 import com.discovery.healthcare.auth.entity.Role;
 import com.discovery.healthcare.auth.service.AdminManagementService;
@@ -120,6 +121,16 @@ public class AdminUserController {
 	) {
 		adminManagementService.resetUserPassword(id, request, tenantId, authentication);
 		return ResponseEntity.ok(ApiResponse.ok("User password reset successfully", null));
+	}
+
+	@PostMapping("/{id}/resend-invite")
+	public ResponseEntity<ApiResponse<InviteActionResponse>> resendUserInvite(
+		@PathVariable UUID id,
+		@RequestParam(required = false) String tenantId,
+		Authentication authentication
+	) {
+		InviteActionResponse response = adminManagementService.resendUserInvite(id, tenantId, authentication);
+		return ResponseEntity.ok(ApiResponse.ok(response.message(), response));
 	}
 
 	@DeleteMapping("/{id}")

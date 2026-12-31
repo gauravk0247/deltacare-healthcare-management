@@ -4,6 +4,7 @@ import com.discovery.healthcare.provider.dto.request.AvailabilitySlotRequest;
 import com.discovery.healthcare.provider.dto.request.CreateProviderRequest;
 import com.discovery.healthcare.provider.dto.request.UpdateProviderRequest;
 import com.discovery.healthcare.provider.dto.response.AvailabilitySlotResponse;
+import com.discovery.healthcare.provider.dto.response.InviteActionResponse;
 import com.discovery.healthcare.provider.dto.response.PageResponse;
 import com.discovery.healthcare.provider.dto.response.ProviderDashboardSummaryResponse;
 import com.discovery.healthcare.provider.dto.response.ProviderPortalContextResponse;
@@ -51,6 +52,8 @@ public interface ProviderService {
 	ProviderResponse updateProvider(UUID id, UpdateProviderRequest request, String tenantId, Authentication authentication);
 
 	ProviderResponse updateStatus(UUID id, boolean enabled, String tenantId, Authentication authentication);
+
+	InviteActionResponse resendProviderInvite(UUID id, String tenantId, Authentication authentication);
 
 	void deleteProvider(UUID id, String tenantId, Authentication authentication);
 

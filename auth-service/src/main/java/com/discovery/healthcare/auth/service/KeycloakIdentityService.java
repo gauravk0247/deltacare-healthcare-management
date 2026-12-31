@@ -34,6 +34,19 @@ public interface KeycloakIdentityService {
 		Role role
 	);
 
+	default String createUser(
+		String tenantId,
+		String keycloakOrgId,
+		String username,
+		String email,
+		String fullName,
+		String rawPassword,
+		Role role,
+		boolean emailVerified
+	) {
+		return createUser(tenantId, keycloakOrgId, username, email, fullName, rawPassword, role);
+	}
+
 	Optional<String> findUserIdByUsername(String username);
 
 	void ensureRealmRoleAssigned(String keycloakUserId, Role role);
@@ -41,6 +54,10 @@ public interface KeycloakIdentityService {
 	void replaceRealmRole(String keycloakUserId, Role previousRole, Role newRole);
 
 	void updateUserProfile(String keycloakUserId, String email, String fullName, Boolean enabled);
+
+	default void updateEmailVerified(String keycloakUserId, boolean emailVerified) {
+		// no-op default for mocks/backward compatibility
+	}
 
 	void resetPassword(String keycloakUserId, String newPassword);
 

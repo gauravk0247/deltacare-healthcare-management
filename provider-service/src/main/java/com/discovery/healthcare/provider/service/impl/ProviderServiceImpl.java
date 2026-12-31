@@ -7,6 +7,7 @@ import com.discovery.healthcare.provider.dto.request.CreateProviderRequest;
 import com.discovery.healthcare.provider.dto.request.UpdateProviderRequest;
 import com.discovery.healthcare.provider.dto.response.ApiResponse;
 import com.discovery.healthcare.provider.dto.response.AvailabilitySlotResponse;
+import com.discovery.healthcare.provider.dto.response.InviteActionResponse;
 import com.discovery.healthcare.provider.dto.response.PageResponse;
 import com.discovery.healthcare.provider.dto.response.PortalBrandingInfo;
 import com.discovery.healthcare.provider.dto.response.ProviderDashboardSummaryResponse;
@@ -70,20 +71,26 @@ public class ProviderServiceImpl implements ProviderService {
 		String username = trimOrNull(request.username());
 
 		if (Boolean.TRUE.equals(request.provisionLoginAccount())) {
-			if (username == null || request.password() == null || request.password().isBlank()) {
-				throw new IllegalArgumentException(
-					"username and password are required when provisionLoginAccount is true"
-				);
+			String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
+			if (username == null) {
+				username = deriveUsernameFromEmail(normalizedEmail);
 			}
+			String normalizedPassword = (request.password() != null && !request.password().isBlank())
+				? request.password()
+				: null;
+			Boolean sendInvite = request.sendInviteEmail() != null
+				? request.sendInviteEmail()
+				: (normalizedPassword == null);
 			String fullName = (request.firstName().trim() + " " + request.lastName().trim()).trim();
 			ApiResponse<AuthUserFeignClient.AuthUserSummary> authRes = authUserFeignClient.createUser(
 				new AuthUserFeignClient.CreateAuthUserPayload(
 					username,
-					request.email().trim().toLowerCase(Locale.ROOT),
-					request.password(),
+					normalizedEmail,
+					normalizedPassword,
 					fullName,
 					"PROVIDER",
-					targetTenant
+					targetTenant,
+					sendInvite
 				)
 			);
 			if (authRes != null && authRes.data() != null) {
@@ -261,6 +268,25 @@ public class ProviderServiceImpl implements ProviderService {
 			provider.setActive(enabled);
 			return providerMapper.toDto(providerRepository.save(provider));
 		});
+	}
+
+	@Override
+	public InviteActionResponse resendProviderInvite(UUID id, String tenantId, Authentication authentication) {
+		String targetTenant = tenantAccessGuard.resolveTargetTenant(tenantId, authentication);
+		Provider provider = tenantTx.read(targetTenant, () ->
+			providerRepository.findByIdAndDeletedFalse(id)
+				.orElseThrow(() -> new ResourceNotFoundException("Provider not found: " + id))
+		);
+		if (provider.getAuthUserId() == null) {
+			throw new IllegalArgumentException(
+				"Provider does not have a linked login account yet. Provision a login account first."
+			);
+		}
+		ApiResponse<InviteActionResponse> res = authUserFeignClient.resendInvite(provider.getAuthUserId(), targetTenant);
+		if (res == null || res.data() == null) {
+			throw new IllegalStateException("Empty response from auth-service while resending provider invite");
+		}
+		return res.data();
 	}
 
 	@Override
@@ -479,5 +505,14 @@ public class ProviderServiceImpl implements ProviderService {
 
 	private String trimOrNull(String value) {
 		return (value == null || value.isBlank()) ? null : value.trim();
+	}
+
+	private String deriveUsernameFromEmail(String email) {
+		String localPart = email.contains("@") ? email.substring(0, email.indexOf('@')) : email;
+		String cleaned = localPart.replaceAll("[^a-zA-Z0-9._-]", "").toLowerCase(Locale.ROOT);
+		if (cleaned.length() < 3) {
+			return cleaned + "_" + UUID.randomUUID().toString().substring(0, 6);
+		}
+		return cleaned;
 	}
 }

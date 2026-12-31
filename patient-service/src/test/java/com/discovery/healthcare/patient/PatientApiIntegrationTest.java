@@ -93,7 +93,7 @@ class PatientApiIntegrationTest {
 		UUID authId = UUID.randomUUID();
 		UUID providerId = UUID.randomUUID();
 
-		when(authUserFeignClient.createUser(any())).thenReturn(ApiResponse.ok("ok",
+		when(authUserFeignClient.createPatientUser(any())).thenReturn(ApiResponse.ok("ok",
 			new AuthUserFeignClient.AuthUserSummary(authId, "mayo-clinic", "jane.doe", "jane@example.com", "PATIENT")
 		));
 		when(adminBrandingFeignClient.resolvePortal("PATIENT", "mayo-clinic")).thenReturn(ApiResponse.ok("ok",

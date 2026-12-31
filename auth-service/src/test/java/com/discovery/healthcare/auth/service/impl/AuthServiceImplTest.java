@@ -15,9 +15,12 @@ import com.discovery.healthcare.auth.entity.UserAccount;
 import com.discovery.healthcare.auth.exception.ForbiddenOperationException;
 import com.discovery.healthcare.auth.exception.UnauthorizedException;
 import com.discovery.healthcare.auth.mapper.UserMapper;
+import com.discovery.healthcare.auth.repository.PasswordActionTokenQueryRepository;
+import com.discovery.healthcare.auth.repository.PasswordActionTokenRepository;
 import com.discovery.healthcare.auth.repository.TenantRepository;
 import com.discovery.healthcare.auth.repository.UserAccountRepository;
 import com.discovery.healthcare.auth.service.KeycloakIdentityService;
+import com.discovery.healthcare.auth.service.PasswordTokenService;
 import com.discovery.healthcare.auth.tenant.TenantContext;
 import com.discovery.healthcare.auth.tenant.TenantTransactionExecutor;
 import org.junit.jupiter.api.AfterEach;
@@ -51,10 +54,19 @@ class AuthServiceImplTest {
 	private TenantRepository tenantRepository;
 
 	@Mock
+	private PasswordActionTokenRepository passwordActionTokenRepository;
+
+	@Mock
+	private PasswordActionTokenQueryRepository passwordActionTokenQueryRepository;
+
+	@Mock
 	private KeycloakIdentityService keycloakIdentityService;
 
 	@Mock
 	private AdminBootstrapClient adminBootstrapClient;
+
+	@Mock
+	private PasswordTokenService passwordTokenService;
 
 	@Mock
 	private PasswordEncoder passwordEncoder;
@@ -77,10 +89,13 @@ class AuthServiceImplTest {
 		authService = new AuthServiceImpl(
 			userAccountRepository,
 			tenantRepository,
+			passwordActionTokenRepository,
+			passwordActionTokenQueryRepository,
 			tenantTx,
 			keycloakIdentityService,
 			keycloakProperties,
 			adminBootstrapClient,
+			passwordTokenService,
 			passwordEncoder,
 			jwtDecoder,
 			new UserMapper()

@@ -6,6 +6,7 @@ import com.discovery.healthcare.provider.dto.request.UpdateProviderRequest;
 import com.discovery.healthcare.provider.dto.request.UpdateStatusRequest;
 import com.discovery.healthcare.provider.dto.response.ApiResponse;
 import com.discovery.healthcare.provider.dto.response.AvailabilitySlotResponse;
+import com.discovery.healthcare.provider.dto.response.InviteActionResponse;
 import com.discovery.healthcare.provider.dto.response.PageResponse;
 import com.discovery.healthcare.provider.dto.response.ProviderDashboardSummaryResponse;
 import com.discovery.healthcare.provider.dto.response.ProviderPortalContextResponse;
@@ -172,6 +173,17 @@ public class ProviderController {
 	) {
 		ProviderResponse updated = providerService.updateStatus(id, request.enabled(), tenantId, authentication);
 		return ResponseEntity.ok(ApiResponse.ok("Provider status updated", updated));
+	}
+
+	@PostMapping("/{id}/resend-invite")
+	@PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
+	public ResponseEntity<ApiResponse<InviteActionResponse>> resendProviderInvite(
+		@PathVariable UUID id,
+		@RequestParam(required = false) String tenantId,
+		Authentication authentication
+	) {
+		InviteActionResponse response = providerService.resendProviderInvite(id, tenantId, authentication);
+		return ResponseEntity.ok(ApiResponse.ok(response.message(), response));
 	}
 
 	@DeleteMapping("/{id}")

@@ -117,10 +117,11 @@ deltacare-healthcare-management/
 All application endpoints are routed through `gateway-service` on `http://localhost:8082` (or directly on each service port).
 
 - **Authentication & Tenants (`auth-service`)**
-  - `/api/v1/auth` — `POST /login`, `POST /register/patient`, `POST /refresh`, `POST /logout`, `GET /me`
-  - `/api/v1/company` — Tenant creation, listing, lookup by ID or code, update, status toggle
-  - `/api/v1/admin/admins` — Admin account CRUD, status toggle, password update, soft delete
-  - `/api/v1/admin/users` — User account CRUD, status toggle, password update, soft delete
+  - `/api/v1/auth` — `POST /login`, `POST /register/patient`, `POST /refresh`, `POST /logout`, `POST /forgot-password`, `GET /password-token/validate`, `POST /set-password`, `POST /reset-password`, `GET /me`
+  - `/api/v1/company` — Tenant creation (with optional `initialAdmin` auto-invite), listing, lookup by ID or code, update, status toggle
+  - `/api/v1/users/patients` — Role-scoped patient login account provisioning (`SUPER_ADMIN`, `ADMIN`, `PROVIDER`, `STAFF`, `RECEPTIONIST`) & `POST /{id}/resend-invite`
+  - `/api/v1/admin/admins` — Admin account CRUD, optional-password email invite, `POST /{id}/resend-invite`, status toggle, password update, soft delete
+  - `/api/v1/admin/users` — User account CRUD, optional-password email invite, `POST /{id}/resend-invite`, status toggle, password update, soft delete
 - **Administration, White-Label & Migrations (`admin-service`)**
   - `/api/v1/admin/dashboard/summary` — Admin dashboard summary
   - `/api/v1/admin/migrations` — `POST /apply-all`, `POST /company/{tenantId}/apply`, migration history lookup
@@ -131,10 +132,10 @@ All application endpoints are routed through `gateway-service` on `http://localh
   - `/api/v1/admin/company/{tenantId}/portals` — Portal configuration CRUD, status toggle & initialization
   - `/api/v1/public/branding` — Public branding & portal resolution (`/resolve`, `/resolve-portal`, `/company/{tenantCode}`)
 - **Providers (`provider-service`)**
-  - `/api/v1/providers` — Portal context, dashboard summary, provider CRUD, `/me` self-service, status toggle, soft delete, weekly availability management
+  - `/api/v1/providers` — Portal context, dashboard summary, provider CRUD (with optional-password email invite when `provisionLoginAccount: true`), `POST /{id}/resend-invite`, `/me` self-service, status toggle, soft delete, weekly availability management
   - `/api/v1/public/providers` — Public provider listing
 - **Patients (`patient-service`)**
-  - `/api/v1/patients` — Portal context, dashboard summary, patient CRUD, `/me` self-service, status toggle, soft delete, appointment booking & status updates
+  - `/api/v1/patients` — Portal context, dashboard summary, patient CRUD (with optional-password email invite when `provisionLoginAccount: true`, usable by `PROVIDER`, `STAFF`, `RECEPTIONIST`, `ADMIN`, `SUPER_ADMIN`), `POST /{id}/resend-invite`, `/me` self-service, status toggle, soft delete, appointment booking & status updates
 - **Partner Integrations (`partner-integration-service`)**
   - `/api/v1/integrations/providers` — List registered partner integrations
 
@@ -160,12 +161,19 @@ cd docker/postgres
 docker compose up -d
 ```
 
-### 2. Start Keycloak
+### 2. Start Keycloak & Mailpit (Free Local Email Inbox)
 
 Start Keycloak and its PostgreSQL database (attaches to the external `healthcare-network`):
 
 ```bash
 cd docker/keycloak
+docker compose up -d
+```
+
+Start Mailpit (free open-source local SMTP server & web inbox UI at `http://localhost:8025` for testing invite and password-reset emails):
+
+```bash
+cd docker/mailpit
 docker compose up -d
 ```
 
@@ -255,6 +263,15 @@ See [`postman/README.md`](postman/README.md) for step-by-step import and token-a
 | `LIQUIBASE_TENANT_STRATEGY` | `schema` | `schema` (per-tenant schema) or `discriminator` (shared schema) |
 | `LIQUIBASE_TENANT_SCHEMA_PREFIX` | `tenant_` | Prefix for dedicated tenant schemas |
 | `AUTO_PROVISION_TENANT_SCHEMA` | `true` | Auto-provisions tenant schema from `auth-service` via Feign |
+| `EMAIL_ENABLED` | `true` | Enables outbound invite / password-reset emails in `auth-service` |
+| `EMAIL_FAIL_ON_ERROR` | `false` | If `false`, user creation succeeds even if SMTP is temporarily unreachable |
+| `SMTP_HOST` / `SMTP_PORT` | `localhost` / `1025` | SMTP server (defaults to local Mailpit; swap for Brevo, Resend SMTP, Gmail App Password, or Mailtrap) |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | *(empty)* | SMTP relay credentials |
+| `SMTP_AUTH` / `SMTP_STARTTLS` | `false` / `false` | Set both to `true` for cloud SMTP providers (e.g. Brevo `smtp-relay.brevo.com:587`, Gmail `smtp.gmail.com:587`) |
+| `MAIL_FROM_ADDRESS` | `noreply@deltacare.local` | Sender email address |
+| `MAIL_PORTAL_BASE_URL` | `http://localhost:3000` | Fallback base URL when building portal links |
+| `INVITE_TOKEN_TTL_HOURS` | `72` | Expiry for onboarding set-password links |
+| `RESET_TOKEN_TTL_MINUTES` | `60` | Expiry for forgot-password reset links |
 
 ---
 

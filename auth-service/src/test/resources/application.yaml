@@ -43,3 +43,12 @@ app:
     partner-service-url: http://localhost:8086
     auto-provision-tenant-schema: false
     fail-on-schema-provision-error: false
+  mail:
+    enabled: false
+    fail-on-error: false
+    from-address: noreply@deltacare.local
+    from-name: DeltaCare Healthcare
+    default-portal-base-url: http://localhost:3000
+    use-branding-portal-url: true
+    invite-token-ttl-hours: 72
+    reset-token-ttl-minutes: 60
