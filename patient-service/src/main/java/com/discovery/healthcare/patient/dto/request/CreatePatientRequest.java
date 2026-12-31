@@ -89,6 +89,8 @@ public record CreatePatientRequest(
 	@Size(max = 1000)
 	String notes,
 
-	Boolean provisionLoginAccount
+	Boolean provisionLoginAccount,
+
+	Boolean sendInviteEmail
 ) {
 }

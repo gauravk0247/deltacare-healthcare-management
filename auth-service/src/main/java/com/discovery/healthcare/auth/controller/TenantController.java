@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,8 +37,11 @@ public class TenantController {
 	private final TenantService tenantService;
 
 	@PostMapping
-	public ResponseEntity<ApiResponse<TenantResponse>> createTenant(@Valid @RequestBody CreateTenantRequest request) {
-		TenantResponse created = tenantService.createTenant(request);
+	public ResponseEntity<ApiResponse<TenantResponse>> createTenant(
+		@Valid @RequestBody CreateTenantRequest request,
+		Authentication authentication
+	) {
+		TenantResponse created = tenantService.createTenant(request, authentication);
 		URI location = ServletUriComponentsBuilder.fromCurrentRequest()
 			.path("/id/{id}")
 			.buildAndExpand(created.id())

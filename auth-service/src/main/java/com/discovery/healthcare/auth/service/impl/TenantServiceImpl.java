@@ -6,19 +6,24 @@ import com.discovery.healthcare.auth.client.TenantBootstrapResult;
 import com.discovery.healthcare.auth.client.TenantSchemaProvisionResult;
 import com.discovery.healthcare.auth.config.KeycloakProperties;
 import com.discovery.healthcare.auth.config.ServiceClientProperties;
+import com.discovery.healthcare.auth.dto.request.CreateAdminAccountRequest;
 import com.discovery.healthcare.auth.dto.request.CreateTenantRequest;
 import com.discovery.healthcare.auth.dto.request.UpdateTenantRequest;
 import com.discovery.healthcare.auth.dto.response.TenantResponse;
+import com.discovery.healthcare.auth.dto.response.UserResponse;
 import com.discovery.healthcare.auth.entity.Tenant;
 import com.discovery.healthcare.auth.exception.DuplicateResourceException;
 import com.discovery.healthcare.auth.exception.ForbiddenOperationException;
 import com.discovery.healthcare.auth.exception.ResourceNotFoundException;
 import com.discovery.healthcare.auth.mapper.TenantMapper;
 import com.discovery.healthcare.auth.repository.TenantRepository;
+import com.discovery.healthcare.auth.service.AdminManagementService;
 import com.discovery.healthcare.auth.service.KeycloakIdentityService;
 import com.discovery.healthcare.auth.service.TenantService;
 import com.discovery.healthcare.auth.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -41,11 +46,17 @@ public class TenantServiceImpl implements TenantService {
 	private final ServiceClientProperties serviceClientProperties;
 	private final AdminMigrationClient adminMigrationClient;
 	private final AdminBootstrapClient adminBootstrapClient;
+	private final AdminManagementService adminManagementService;
 	private final TransactionTemplate transactionTemplate;
 	private final TenantMapper tenantMapper;
 
 	@Override
 	public TenantResponse createTenant(CreateTenantRequest request) {
+		return createTenant(request, SecurityContextHolder.getContext().getAuthentication());
+	}
+
+	@Override
+	public TenantResponse createTenant(CreateTenantRequest request, Authentication actor) {
 		String tenantCode = TenantContext.normalize(request.tenantCode());
 		if (TenantContext.PLATFORM_TENANT_ID.equals(tenantCode)) {
 			throw new ForbiddenOperationException("Tenant code 'PLATFORM' is reserved");
@@ -106,7 +117,25 @@ public class TenantServiceImpl implements TenantService {
 			);
 		}
 
-		return tenantMapper.toResponse(saved, schemaResult, bootstrapResult);
+		UserResponse initialAdmin = null;
+		if (saved != null && request.initialAdmin() != null && actor != null) {
+			CreateTenantRequest.InitialAdminRequest adminReq = request.initialAdmin();
+			boolean hasPassword = adminReq.password() != null && !adminReq.password().isBlank();
+			Boolean sendInvite = adminReq.sendInviteEmail() != null ? adminReq.sendInviteEmail() : !hasPassword;
+			initialAdmin = adminManagementService.createAdmin(
+				new CreateAdminAccountRequest(
+					adminReq.username(),
+					adminReq.email(),
+					adminReq.password(),
+					adminReq.fullName(),
+					saved.getTenantCode(),
+					sendInvite
+				),
+				actor
+			);
+		}
+
+		return tenantMapper.toResponse(saved, schemaResult, bootstrapResult, initialAdmin);
 	}
 
 	@Override

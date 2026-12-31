@@ -6,6 +6,9 @@ databaseChangeLog:
   - include:
       file: auth/005-add-soft-delete-to-auth-users.yaml
       relativeToChangelogFile: true
+  - include:
+      file: auth/006-add-password-setup-and-action-tokens.yaml
+      relativeToChangelogFile: true
 
   # Domain & integration services
   - include:

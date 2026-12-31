@@ -79,6 +79,20 @@ public class UserAccount {
 	@Builder.Default
 	private boolean enabled = true;
 
+	@Column(name = "password_set", nullable = false)
+	@Builder.Default
+	private boolean passwordSet = true;
+
+	@Column(name = "email_verified", nullable = false)
+	@Builder.Default
+	private boolean emailVerified = true;
+
+	@Column(name = "invite_sent_at")
+	private Instant inviteSentAt;
+
+	@Column(name = "password_changed_at")
+	private Instant passwordChangedAt;
+
 	@Column(nullable = false)
 	@Builder.Default
 	private boolean deleted = false;

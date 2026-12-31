@@ -16,6 +16,20 @@ spring:
     properties:
       hibernate:
         format_sql: true
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SMTP_AUTH:false}
+          starttls:
+            enable: ${SMTP_STARTTLS:false}
+          connectiontimeout: ${SMTP_CONNECT_TIMEOUT_MS:5000}
+          timeout: ${SMTP_TIMEOUT_MS:5000}
+          writetimeout: ${SMTP_WRITE_TIMEOUT_MS:5000}
   security:
     oauth2:
       resourceserver:
@@ -64,3 +78,12 @@ app:
     partner-service-url: ${PARTNER_SERVICE_URL:}
     auto-provision-tenant-schema: ${AUTO_PROVISION_TENANT_SCHEMA:true}
     fail-on-schema-provision-error: ${FAIL_ON_SCHEMA_PROVISION_ERROR:false}
+  mail:
+    enabled: ${EMAIL_ENABLED:true}
+    fail-on-error: ${EMAIL_FAIL_ON_ERROR:false}
+    from-address: ${MAIL_FROM_ADDRESS:noreply@deltacare.local}
+    from-name: ${MAIL_FROM_NAME:DeltaCare Healthcare}
+    default-portal-base-url: ${MAIL_PORTAL_BASE_URL:http://localhost:3000}
+    use-branding-portal-url: ${MAIL_USE_BRANDING_PORTAL_URL:true}
+    invite-token-ttl-hours: ${INVITE_TOKEN_TTL_HOURS:72}
+    reset-token-ttl-minutes: ${RESET_TOKEN_TTL_MINUTES:60}

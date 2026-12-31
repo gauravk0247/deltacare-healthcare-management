@@ -75,6 +75,8 @@ public record CreateProviderRequest(
 
 	Boolean telehealthEnabled,
 
-	Boolean provisionLoginAccount
+	Boolean provisionLoginAccount,
+
+	Boolean sendInviteEmail
 ) {
 }

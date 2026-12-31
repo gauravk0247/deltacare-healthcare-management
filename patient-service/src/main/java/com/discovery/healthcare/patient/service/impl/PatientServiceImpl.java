@@ -9,6 +9,7 @@ import com.discovery.healthcare.patient.dto.request.UpdateAppointmentStatusReque
 import com.discovery.healthcare.patient.dto.request.UpdatePatientRequest;
 import com.discovery.healthcare.patient.dto.response.ApiResponse;
 import com.discovery.healthcare.patient.dto.response.AppointmentResponse;
+import com.discovery.healthcare.patient.dto.response.InviteActionResponse;
 import com.discovery.healthcare.patient.dto.response.PageResponse;
 import com.discovery.healthcare.patient.dto.response.PatientDashboardSummaryResponse;
 import com.discovery.healthcare.patient.dto.response.PatientPortalContextResponse;
@@ -75,20 +76,22 @@ public class PatientServiceImpl implements PatientService {
 		String username = trimOrNull(request.username());
 
 		if (Boolean.TRUE.equals(request.provisionLoginAccount())) {
-			if (username == null || request.password() == null || request.password().isBlank()) {
-				throw new IllegalArgumentException(
-					"username and password are required when provisionLoginAccount is true"
-				);
-			}
+			String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
+			String normalizedPassword = (request.password() != null && !request.password().isBlank())
+				? request.password()
+				: null;
+			Boolean sendInvite = request.sendInviteEmail() != null
+				? request.sendInviteEmail()
+				: (normalizedPassword == null);
 			String fullName = (request.firstName().trim() + " " + request.lastName().trim()).trim();
-			ApiResponse<AuthUserFeignClient.AuthUserSummary> authRes = authUserFeignClient.createUser(
-				new AuthUserFeignClient.CreateAuthUserPayload(
+			ApiResponse<AuthUserFeignClient.AuthUserSummary> authRes = authUserFeignClient.createPatientUser(
+				new AuthUserFeignClient.CreatePatientUserPayload(
 					username,
-					request.email().trim().toLowerCase(Locale.ROOT),
-					request.password(),
+					normalizedEmail,
+					normalizedPassword,
 					fullName,
-					"PATIENT",
-					targetTenant
+					targetTenant,
+					sendInvite
 				)
 			);
 			if (authRes != null && authRes.data() != null) {
@@ -227,6 +230,22 @@ public class PatientServiceImpl implements PatientService {
 			patient.setActive(enabled);
 			return patientMapper.toDto(patientRepository.save(patient));
 		});
+	}
+
+	@Override
+	public InviteActionResponse resendPatientInvite(UUID id, String tenantId, Authentication authentication) {
+		String targetTenant = tenantAccessGuard.resolveTargetTenant(tenantId, authentication);
+		Patient patient = tenantTx.read(targetTenant, () -> ensurePatientExists(id));
+		if (patient.getAuthUserId() == null) {
+			throw new IllegalArgumentException(
+				"Patient does not have a linked login account yet. Provision a login account first."
+			);
+		}
+		ApiResponse<InviteActionResponse> res = authUserFeignClient.resendPatientInvite(patient.getAuthUserId(), targetTenant);
+		if (res == null || res.data() == null) {
+			throw new IllegalStateException("Empty response from auth-service while resending patient invite");
+		}
+		return res.data();
 	}
 
 	@Override

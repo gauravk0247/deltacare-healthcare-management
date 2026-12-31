@@ -31,6 +31,7 @@ public record TenantResponse(
 	String primaryColor,
 	String secondaryColor,
 	String accentColor,
-	Map<String, Object> colorPalette
+	Map<String, Object> colorPalette,
+	UserResponse initialAdmin
 ) {
 }

@@ -18,9 +18,11 @@ import com.discovery.healthcare.auth.exception.ForbiddenOperationException;
 import com.discovery.healthcare.auth.exception.ResourceNotFoundException;
 import com.discovery.healthcare.auth.mapper.UserMapper;
 import com.discovery.healthcare.auth.repository.AdminQueryRepository;
+import com.discovery.healthcare.auth.repository.PasswordActionTokenRepository;
 import com.discovery.healthcare.auth.repository.TenantRepository;
 import com.discovery.healthcare.auth.repository.UserAccountRepository;
 import com.discovery.healthcare.auth.service.KeycloakIdentityService;
+import com.discovery.healthcare.auth.service.PasswordTokenService;
 import com.discovery.healthcare.auth.tenant.TenantContext;
 import com.discovery.healthcare.auth.tenant.TenantTransactionExecutor;
 import org.junit.jupiter.api.AfterEach;
@@ -69,7 +71,13 @@ class AdminManagementServiceImplTest {
 	private AdminQueryRepository adminQueryRepository;
 
 	@Mock
+	private PasswordActionTokenRepository passwordActionTokenRepository;
+
+	@Mock
 	private KeycloakIdentityService keycloakIdentityService;
+
+	@Mock
+	private PasswordTokenService passwordTokenService;
 
 	@Mock
 	private PasswordEncoder passwordEncoder;
@@ -93,9 +101,11 @@ class AdminManagementServiceImplTest {
 			userAccountRepository,
 			tenantRepository,
 			adminQueryRepository,
+			passwordActionTokenRepository,
 			tenantTx,
 			keycloakIdentityService,
 			keycloakEnabledProps,
+			passwordTokenService,
 			passwordEncoder,
 			new UserMapper()
 		);
@@ -173,9 +183,11 @@ class AdminManagementServiceImplTest {
 			userAccountRepository,
 			tenantRepository,
 			adminQueryRepository,
+			passwordActionTokenRepository,
 			tenantTx,
 			keycloakIdentityService,
 			disabledProps,
+			passwordTokenService,
 			passwordEncoder,
 			new UserMapper()
 		);

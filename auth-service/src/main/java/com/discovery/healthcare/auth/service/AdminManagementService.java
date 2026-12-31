@@ -2,12 +2,14 @@ package com.discovery.healthcare.auth.service;
 
 import com.discovery.healthcare.auth.dto.request.CreateAdminAccountRequest;
 import com.discovery.healthcare.auth.dto.request.CreateAdminRequest;
+import com.discovery.healthcare.auth.dto.request.CreatePatientAccountRequest;
 import com.discovery.healthcare.auth.dto.request.PatchAdminRequest;
 import com.discovery.healthcare.auth.dto.request.PatchUserRequest;
 import com.discovery.healthcare.auth.dto.request.ResetPasswordRequest;
 import com.discovery.healthcare.auth.dto.request.UpdateAdminRequest;
 import com.discovery.healthcare.auth.dto.request.UpdateAdminStatusRequest;
 import com.discovery.healthcare.auth.dto.request.UpdateUserRequest;
+import com.discovery.healthcare.auth.dto.response.InviteActionResponse;
 import com.discovery.healthcare.auth.dto.response.PageResponse;
 import com.discovery.healthcare.auth.dto.response.UserResponse;
 import com.discovery.healthcare.auth.entity.Role;
@@ -50,7 +52,15 @@ public interface AdminManagementService {
 
 	void resetUserPassword(UUID id, ResetPasswordRequest request, String tenantId, Authentication actor);
 
+	InviteActionResponse resendUserInvite(UUID id, String tenantId, Authentication actor);
+
 	void deleteUser(UUID id, String tenantId, Authentication actor);
+
+	// ---- Scoped patient provisioning (/api/v1/users/patients) ----
+
+	UserResponse provisionPatientAccount(CreatePatientAccountRequest request, Authentication actor);
+
+	InviteActionResponse resendPatientInvite(UUID id, String tenantId, Authentication actor);
 
 	// ---- Dedicated admin management (/api/v1/admin/admins) ----
 
@@ -92,6 +102,8 @@ public interface AdminManagementService {
 	UserResponse updateAdminStatus(UUID id, UpdateAdminStatusRequest request, String tenantId, Authentication actor);
 
 	void resetAdminPassword(UUID id, ResetPasswordRequest request, String tenantId, Authentication actor);
+
+	InviteActionResponse resendAdminInvite(UUID id, String tenantId, Authentication actor);
 
 	void deleteAdmin(UUID id, String tenantId, Authentication actor);
 }

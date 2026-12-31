@@ -27,7 +27,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-@EnableConfigurationProperties({KeycloakProperties.class, ServiceClientProperties.class})
+@EnableConfigurationProperties({KeycloakProperties.class, ServiceClientProperties.class, MailProperties.class})
 @RequiredArgsConstructor
 public class SecurityConfig {
 
@@ -45,10 +45,21 @@ public class SecurityConfig {
 				.accessDeniedHandler(accessDeniedHandler)
 			)
 			.authorizeHttpRequests(auth -> auth
-				.requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register/patient", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
+				.requestMatchers(
+					HttpMethod.POST,
+					"/api/v1/auth/login",
+					"/api/v1/auth/register/patient",
+					"/api/v1/auth/refresh",
+					"/api/v1/auth/logout",
+					"/api/v1/auth/forgot-password",
+					"/api/v1/auth/set-password",
+					"/api/v1/auth/reset-password"
+				).permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/v1/auth/password-token/validate").permitAll()
 				.requestMatchers("/actuator/health", "/actuator/info").permitAll()
 				.requestMatchers("/api/v1/company/**").hasRole("SUPER_ADMIN")
 				.requestMatchers("/api/v1/admin/**").hasAnyRole("SUPER_ADMIN", "ADMIN")
+				.requestMatchers("/api/v1/users/patients/**").hasAnyRole("SUPER_ADMIN", "ADMIN", "PROVIDER", "STAFF", "RECEPTIONIST")
 				.anyRequest().authenticated()
 			)
 			.oauth2ResourceServer(oauth2 -> oauth2

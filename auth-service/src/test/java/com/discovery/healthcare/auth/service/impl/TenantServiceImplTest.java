@@ -13,6 +13,7 @@ import com.discovery.healthcare.auth.entity.Tenant;
 import com.discovery.healthcare.auth.exception.DuplicateResourceException;
 import com.discovery.healthcare.auth.mapper.TenantMapper;
 import com.discovery.healthcare.auth.repository.TenantRepository;
+import com.discovery.healthcare.auth.service.AdminManagementService;
 import com.discovery.healthcare.auth.service.KeycloakIdentityService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,6 +55,9 @@ class TenantServiceImplTest {
 	private AdminBootstrapClient adminBootstrapClient;
 
 	@Mock
+	private AdminManagementService adminManagementService;
+
+	@Mock
 	private TransactionTemplate transactionTemplate;
 
 	private KeycloakProperties keycloakProperties;
@@ -82,6 +86,7 @@ class TenantServiceImplTest {
 			serviceClientProperties,
 			adminMigrationClient,
 			adminBootstrapClient,
+			adminManagementService,
 			transactionTemplate,
 			new TenantMapper()
 		);
@@ -138,6 +143,7 @@ class TenantServiceImplTest {
 			serviceClientProperties,
 			adminMigrationClient,
 			adminBootstrapClient,
+			adminManagementService,
 			transactionTemplate,
 			new TenantMapper()
 		);
@@ -192,6 +198,7 @@ class TenantServiceImplTest {
 			disabledProps,
 			adminMigrationClient,
 			adminBootstrapClient,
+			adminManagementService,
 			transactionTemplate,
 			new TenantMapper()
 		);
@@ -222,6 +229,7 @@ class TenantServiceImplTest {
 			serviceClientProperties,
 			adminMigrationClient,
 			adminBootstrapClient,
+			adminManagementService,
 			transactionTemplate,
 			new TenantMapper()
 		);

@@ -129,6 +129,20 @@ public class KeycloakIdentityServiceImpl implements KeycloakIdentityService {
 		String rawPassword,
 		Role role
 	) {
+		return createUser(tenantId, keycloakOrgId, username, email, fullName, rawPassword, role, true);
+	}
+
+	@Override
+	public String createUser(
+		String tenantId,
+		String keycloakOrgId,
+		String username,
+		String email,
+		String fullName,
+		String rawPassword,
+		Role role,
+		boolean emailVerified
+	) {
 		String adminToken = obtainAdminAccessToken();
 		String[] nameParts = splitFullName(fullName);
 
@@ -138,12 +152,12 @@ public class KeycloakIdentityServiceImpl implements KeycloakIdentityService {
 		payload.put("firstName", nameParts[0]);
 		payload.put("lastName", nameParts[1]);
 		payload.put("enabled", true);
-		payload.put("emailVerified", true);
+		payload.put("emailVerified", emailVerified);
 		payload.put("attributes", Map.of("tenant_id", List.of(tenantId)));
 		payload.put("credentials", List.of(Map.of(
 			"type", "password",
 			"value", rawPassword,
-			"temporary", false
+			"temporary", !emailVerified
 		)));
 
 		try {
@@ -295,6 +309,34 @@ public class KeycloakIdentityServiceImpl implements KeycloakIdentityService {
 				.toBodilessEntity();
 		} catch (RestClientException ex) {
 			throw new ExternalAuthProviderException("Failed to update user profile in Keycloak: " + ex.getMessage(), ex);
+		}
+	}
+
+	@Override
+	public void updateEmailVerified(String keycloakUserId, boolean emailVerified) {
+		if (keycloakUserId == null || keycloakUserId.isBlank()) {
+			return;
+		}
+		String adminToken = obtainAdminAccessToken();
+		try {
+			Map<String, Object> user = restClient.get()
+				.uri("/admin/realms/{realm}/users/{id}", properties.realm(), keycloakUserId)
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+				.retrieve()
+				.body(MAP_TYPE);
+			if (user == null) {
+				return;
+			}
+			user.put("emailVerified", emailVerified);
+			restClient.put()
+				.uri("/admin/realms/{realm}/users/{id}", properties.realm(), keycloakUserId)
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(user)
+				.retrieve()
+				.toBodilessEntity();
+		} catch (RestClientException ex) {
+			throw new ExternalAuthProviderException("Failed to update emailVerified in Keycloak: " + ex.getMessage(), ex);
 		}
 	}
 
